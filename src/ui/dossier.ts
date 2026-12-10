@@ -5,6 +5,7 @@ import { $, $$, esc, html, setBar, sizeCanvas, still } from "../lib/dom.ts"
 import { cached, history as readHistory } from "../lib/history.ts"
 import { ago, bytes, pad, pct, price, rate, rateH, uptime, windows } from "../lib/format.ts"
 import { regionName } from "../lib/geo.ts"
+import { T } from "../lib/i18n.ts"
 import { concern, level, stateWord } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 import type { History, Node } from "../types.ts"
@@ -73,13 +74,13 @@ function build(n: Node) {
   const ranges = `<span class="ranges">${ws.map(([h, l]) => `<button type="button" data-h="${h}" aria-pressed="${h === D.hours}">${l}</button>`).join("")}</span>`
   dos.innerHTML = `
     <div class="d-top"><span class="d-state" data-d="state"></span><span class="d-index" data-d="index"></span>
-      <div class="d-nav"><button type="button" data-act="prev" aria-label="Previous node">‹</button><button type="button" data-act="next" aria-label="Next node">›</button><button type="button" data-act="close" aria-label="Close">×</button></div></div>
+      <div class="d-nav"><button type="button" data-act="prev" aria-label="${T.prevNode}">‹</button><button type="button" data-act="next" aria-label="${T.nextNode}">›</button><button type="button" data-act="close" aria-label="${T.close}">×</button></div></div>
     <div class="d-head"><h3>${esc(n.name)}</h3><p class="d-place">${place}</p>${n.public_remark ? `<p class="d-remark">${esc(n.public_remark)}</p>` : ""}</div>
-    ${sec("Now", '<div class="d-rates"><span><small>Upload</small><b data-d="up"></b></span><span><small>Download</small><b data-d="dn"></b></span></div><canvas class="d-spark"></canvas>')}
-    ${sec("Load", `<div class="d-holds">${hold("cpu", "CPU")}${hold("mem", "Memory")}${hold("swap", "Swap")}${hold("disk", "Disk")}</div>`)}
-    ${sec("History", `${chart("cpu", "CPU")}${chart("mem", "Memory")}${chart("net", "Network")}${chart("ping", "Latency")}`, ranges)}
-    ${sec("Traffic", `<div class="d-holds">${hold("tr", "This month")}</div><dl class="facts" style="margin-top:16px" data-d="traffic"></dl>`)}
-    ${sec("System", '<dl class="facts" data-d="facts"></dl>')}
+    ${sec(T.now, `<div class="d-rates"><span><small>${T.upload}</small><b data-d="up"></b></span><span><small>${T.download}</small><b data-d="dn"></b></span></div><canvas class="d-spark"></canvas>`)}
+    ${sec(T.load, `<div class="d-holds">${hold("cpu", T.cpu)}${hold("mem", T.memory)}${hold("swap", T.swap)}${hold("disk", T.disk)}</div>`)}
+    ${sec(T.history, `${chart("cpu", T.cpu)}${chart("mem", T.memory)}${chart("net", T.network)}${chart("ping", T.latency)}`, ranges)}
+    ${sec(T.traffic, `<div class="d-holds">${hold("tr", T.thisMonth)}</div><dl class="facts" style="margin-top:16px" data-d="traffic"></dl>`)}
+    ${sec(T.system, '<dl class="facts" data-d="facts"></dl>')}
     <div class="d-end"></div>`
   updateDossier()
   if (D.hist) drawHistory()
@@ -93,14 +94,14 @@ export function updateDossier() {
   const q = (k: string) => dos.querySelector(`[data-d="${k}"]`) as HTMLElement
   const m = n.metrics
   dos.dataset.level = level(n)
-  q("state").textContent = !n.online ? stateWord(n) : !m ? "Awaiting first report" : concern(n) ?? "Connected"
+  q("state").textContent = !n.online ? stateWord(n) : !m ? T.awaitingFirst : concern(n) ?? T.connected
   q("index").textContent = `${pad(S.nodes.findIndex((x) => x.id === n.id) + 1)} / ${pad(S.nodes.length)}`
   html(q("up"), m ? rateH(m.net_tx) : "—")
   html(q("dn"), m ? rateH(m.net_rx) : "—")
   const holds: Record<string, [number, string, string?]> = m ? {
-    cpu: [m.cpu, `${m.cpu.toFixed(1)}%`, `CPU · load ${m.load.map((v) => v.toFixed(2)).join(" ")}`],
+    cpu: [m.cpu, `${m.cpu.toFixed(1)}%`, T.cpuLoad(m.load.map((v) => v.toFixed(2)).join(" "))],
     mem: [pct(m.mem_used, m.mem_total), `${bytes(m.mem_used)} / ${bytes(m.mem_total)}`],
-    swap: [pct(m.swap_used, m.swap_total), m.swap_total ? `${bytes(m.swap_used)} / ${bytes(m.swap_total)}` : "None"],
+    swap: [pct(m.swap_used, m.swap_total), m.swap_total ? `${bytes(m.swap_used)} / ${bytes(m.swap_total)}` : T.none],
     disk: [pct(m.disk_used, m.disk_total), `${bytes(m.disk_used)} / ${bytes(m.disk_total)}`],
   } : { cpu: [0, "—"], mem: [0, "—"], swap: [0, "—"], disk: [0, "—"] }
   for (const [k, [p, t, l]] of Object.entries(holds)) {
@@ -114,26 +115,26 @@ export function updateDossier() {
   q("tr").textContent = n.traffic_limit > 0 ? `${bytes(n.month_used, base)} / ${bytes(n.traffic_limit, base)}` : bytes(n.month_used, base)
   const fact = (k: string, v: string) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : "")
   html(q("traffic"), [
-    fact("Today", `↑ ${bytes(n.day_tx, base)} · ↓ ${bytes(n.day_rx, base)}`),
-    fact("Month", `↑ ${bytes(n.month_tx, base)} · ↓ ${bytes(n.month_rx, base)}`),
-    fact("All time", `↑ ${bytes(n.total_tx, base)} · ↓ ${bytes(n.total_rx, base)}`),
-    fact("Resets", n.traffic_reset_day ? `Day ${n.traffic_reset_day} of each month` : ""),
+    fact(T.today, `↑ ${bytes(n.day_tx, base)} · ↓ ${bytes(n.day_rx, base)}`),
+    fact(T.month, `↑ ${bytes(n.month_tx, base)} · ↓ ${bytes(n.month_rx, base)}`),
+    fact(T.allTime, `↑ ${bytes(n.total_tx, base)} · ↓ ${bytes(n.total_rx, base)}`),
+    fact(T.resets, n.traffic_reset_day ? T.resetDay(n.traffic_reset_day) : ""),
   ].join(""))
   const d = n.expires_in
-  const ex = d == null ? "" : d < 0 ? `<span style="color:var(--crit)">expired ${-d}d ago</span>` : d === 0 ? '<span style="color:var(--warn)">today</span>' : `${d}d left`
+  const ex = d == null ? "" : d < 0 ? `<span style="color:var(--crit)">${T.expiredAgo(-d)}</span>` : d === 0 ? `<span style="color:var(--warn)">${T.todayLower}</span>` : T.daysLeft(d)
   const plan = S.config.show_price ? price(n.price, n.currency, n.billing_cycle) : ""
   // Everything a node reports about itself came from an unverified machine: text only.
   html(q("facts"), [
-    fact("System", esc(n.os)),
-    fact("Kernel", esc(n.kernel)),
-    fact("Processor", n.cpu_name ? `${esc(n.cpu_name.replace(/\s*\d+-Core Processor/i, "").replace(/\((R|TM)\)/g, ""))} × ${n.cpu_cores}` : ""),
-    fact("Uptime", m ? uptime(m.uptime) : ""),
-    fact("Sessions", m ? `${m.tcp} TCP · ${m.udp} UDP · ${m.procs} processes` : ""),
-    fact("Last seen", !n.online && n.last_seen_ago != null ? `${ago(n.last_seen_ago)} ago` : ""),
-    fact("Plan", esc(plan)),
-    fact("Expires", n.expires_at ? `${esc(n.expires_at)}${ex ? ` · ${ex}` : ""}` : ""),
-    fact("Remark", esc(n.remark ?? "")),
-    fact("Agent", esc(n.agent_version)),
+    fact(T.system, esc(n.os)),
+    fact(T.kernel, esc(n.kernel)),
+    fact(T.processor, n.cpu_name ? `${esc(n.cpu_name.replace(/\s*\d+-Core Processor/i, "").replace(/\((R|TM)\)/g, ""))} × ${n.cpu_cores}` : ""),
+    fact(T.uptime, m ? uptime(m.uptime) : ""),
+    fact(T.sessions, m ? T.sessionsOf(m.tcp, m.udp, m.procs) : ""),
+    fact(T.lastSeen, !n.online && n.last_seen_ago != null ? T.ago(ago(n.last_seen_ago)) : ""),
+    fact(T.plan, esc(plan)),
+    fact(T.expires, n.expires_at ? `${esc(n.expires_at)}${ex ? ` · ${ex}` : ""}` : ""),
+    fact(T.remark, esc(n.remark ?? "")),
+    fact(T.agent, esc(n.agent_version)),
   ].join(""))
   drawSpark(n)
 }
@@ -175,7 +176,7 @@ const POINTS = 420
 /** The time the answer describes up to, on the hub's clock. */
 const ending = (at: number) => at / 1000 + S.skew
 
-function showLoading(on: boolean, text = "Reading") {
+function showLoading(on: boolean, text = T.readingShort) {
   for (const box of $$(".chart", dos)) {
     box.classList.toggle("loading", on)
     if (on) (box.querySelector(".chart-h span") as HTMLElement).textContent = text
@@ -265,8 +266,14 @@ export function drawHistory() {
     const vs = p.pts.map(([, v]) => v).filter((v): v is number => v != null)
     const avg = vs.length ? vs.reduce((s, v) => s + v, 0) / vs.length : null
     const loss = d.loss?.[p.id]
-    return `<span><i style="background:${p.color}"></i>${esc(p.name)} ${avg == null ? "—" : `${avg.toFixed(0)} ms`}${loss ? ` <span class="loss">· ${loss.toFixed(1)}% loss</span>` : ""}</span>`
+    return `<span><i style="background:${p.color}"></i>${esc(p.name)} ${avg == null ? "—" : `${avg.toFixed(0)} ms`}${loss ? ` <span class="loss">· ${T.loss(loss.toFixed(1))}</span>` : ""}</span>`
   }).join(""))
+}
+
+/** The language changed: the open node's panel is built again in it. */
+export function relangDossier() {
+  const n = D.id != null ? S.byId.get(D.id) : null
+  if (n) build(n)
 }
 
 /** Opens or closes to match the address: on load, and on back and forward. */

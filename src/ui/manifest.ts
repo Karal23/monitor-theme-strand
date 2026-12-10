@@ -4,7 +4,8 @@
 import { $, K, esc, html, setBar, still } from "../lib/dom.ts"
 import { ago, bytes, pct, price, rate, rateH, uptime } from "../lib/format.ts"
 import { regionName } from "../lib/geo.ts"
-import { concern, groupsOf, level, type Level } from "../lib/nodes.ts"
+import { T } from "../lib/i18n.ts"
+import { concern, expiryFirst, groupsOf, level, type Level } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 import type { Node } from "../types.ts"
 import { openNode } from "./dossier.ts"
@@ -38,14 +39,14 @@ function matches(n: Node) {
  */
 const pageSize = () => Math.max(5, Math.floor((innerHeight - 330) / (innerWidth <= 720 ? 104 : 62)))
 
-const ROW = `
+const ROW = () => `
   <div class="r-name"><i class="dia" data-f="dia"></i><div><b data-f="name"></b><span class="r-meta" data-f="meta"></span></div></div>
   <div class="c r-num c-up" data-f="up"></div>
   <div class="c r-num c-dn" data-f="dn"></div>
-  <div class="c r-meter c-cpu"><b><i>CPU</i><span data-f="cpu"></span></b><span class="bar"><i data-f="cpu-bar"></i></span></div>
-  <div class="c r-meter c-mem"><b><i>MEM</i><span data-f="mem"></span></b><span class="bar"><i data-f="mem-bar"></i></span></div>
-  <div class="c r-meter c-disk"><b><i>DISK</i><span data-f="disk"></span></b><span class="bar"><i data-f="disk-bar"></i></span></div>
-  <div class="c r-meter c-tr" data-f="tr-cell"><b><i>MONTH</i><span data-f="tr"></span></b><span class="bar" data-f="tr-track"><i data-f="tr-bar"></i></span></div>
+  <div class="c r-meter c-cpu"><b><i>${T.meter.cpu}</i><span data-f="cpu"></span></b><span class="bar"><i data-f="cpu-bar"></i></span></div>
+  <div class="c r-meter c-mem"><b><i>${T.meter.mem}</i><span data-f="mem"></span></b><span class="bar"><i data-f="mem-bar"></i></span></div>
+  <div class="c r-meter c-disk"><b><i>${T.meter.disk}</i><span data-f="disk"></span></b><span class="bar"><i data-f="disk-bar"></i></span></div>
+  <div class="c r-meter c-tr" data-f="tr-cell"><b><i>${T.meter.month}</i><span data-f="tr"></span></b><span class="bar" data-f="tr-track"><i data-f="tr-bar"></i></span></div>
   <div class="c r-text c-exp" data-f="exp"></div>
   <div class="c r-text c-price" data-f="price"></div>
   <div class="r-gone"><i data-f="mark"></i><span data-f="gone"></span></div>`
@@ -53,9 +54,9 @@ const ROW = `
 function expiry(n: Node): [string, string] | null {
   const d = n.expires_in
   if (d == null) return null
-  if (d < 0) return ["crit", `Expired ${-d}d`]
-  if (d === 0) return ["warn", "Expires today"]
-  return [d <= 7 ? "warn" : "", d > 365 ? `${(d / 365).toFixed(1)}y left` : `${d}d left`]
+  if (d < 0) return ["crit", T.expiredFor(-d)]
+  if (d === 0) return ["warn", T.expiresToday]
+  return [d <= 7 ? "warn" : "", d > 365 ? T.yearsLeft((d / 365).toFixed(1)) : T.daysLeft(d)]
 }
 
 function fillRow(el: HTMLElement, n: Node) {
@@ -71,15 +72,15 @@ function fillRow(el: HTMLElement, n: Node) {
   const plan = S.config.show_price ? price(n.price, n.currency, n.billing_cycle) : ""
   // The line under the name: where, which group, and how it is -- the reason
   // when it needs a look; then what narrower screens fold out of their columns.
-  const state = !n.online ? (n.last_seen_ago != null ? `Offline · ${ago(n.last_seen_ago)}` : "Not connected")
-    : !m ? "Awaiting" : concern(n) ?? `Up ${uptime(m.uptime)}`
+  const state = !n.online ? (n.last_seen_ago != null ? T.offlineFor(ago(n.last_seen_ago)) : T.notConnected)
+    : !m ? T.awaiting : concern(n) ?? T.upFor(uptime(m.uptime))
   html(f("meta"), [
     n.country && `<span>${esc(n.country)}</span>`,
     n.group && `<span>${esc(n.group)}</span>`,
-    n.public === false && "<span>Private</span>",
+    n.public === false && `<span>${T.hidden}</span>`,
     `<span data-level="${lv === "ok" ? "" : lv}">${esc(state)}</span>`,
     // not twice: an expiry already the state, or already in an offline node's sentence
-    m && ex && !state.startsWith("Expire") && `<span class="m-exp" data-level="${ex[0]}">${ex[1]}</span>`,
+    m && ex && !expiryFirst(n) && `<span class="m-exp" data-level="${ex[0]}">${ex[1]}</span>`,
     plan && `<span class="m-price">${esc(plan)}</span>`,
   ].filter(Boolean).join(""))
 
@@ -98,12 +99,12 @@ function fillRow(el: HTMLElement, n: Node) {
     f("tr").textContent = bytes(n.month_used, n.traffic_base)
     f("tr-track").hidden = !(n.traffic_limit > 0)
     if (n.traffic_limit > 0) setBar(f("tr-bar"), pct(n.month_used, n.traffic_limit))
-    f("tr-cell").title = n.traffic_limit > 0 ? `${bytes(n.month_used, n.traffic_base)} of ${bytes(n.traffic_limit, n.traffic_base)} this month` : "This month"
+    f("tr-cell").title = n.traffic_limit > 0 ? T.trafficOf(bytes(n.month_used, n.traffic_base), bytes(n.traffic_limit, n.traffic_base)) : T.thisMonth
   } else {
     f("mark").className = lv === "idle" ? "dia" : "tar"
     f("mark").dataset.level = lv === "idle" ? "idle" : ""
-    f("gone").textContent = (n.online ? "Connected, awaiting its first report"
-      : n.last_seen_ago != null ? `Signal lost ${ago(n.last_seen_ago)} ago` : "Added, no agent has connected yet") + (ex && ex[0] ? ` · ${ex[1]}` : "")
+    f("gone").textContent = (n.online ? T.goneAwaiting
+      : n.last_seen_ago != null ? T.goneLost(ago(n.last_seen_ago)) : T.goneNever) + (ex && ex[0] ? ` · ${ex[1]}` : "")
   }
   f("exp").className = `c r-text c-exp ${ex?.[0] ?? ""}`
   f("exp").textContent = ex ? ex[1] : "—"
@@ -116,7 +117,7 @@ export function renderManifest() {
   const loose = groups.length > 0 && S.nodes.some((n) => !n.group)
   if (tab.kind === "group" && !groups.includes(tab.name)) tab = { kind: "all" }
   if (tab.kind === "none" && !loose) tab = { kind: "all" }
-  const tabs: [Tab, string][] = [[{ kind: "all" }, "All"], ...groups.map((g): [Tab, string] => [{ kind: "group", name: g }, g]), ...(loose ? [[{ kind: "none" }, "Ungrouped"] as [Tab, string]] : [])]
+  const tabs: [Tab, string][] = [[{ kind: "all" }, T.all], ...groups.map((g): [Tab, string] => [{ kind: "group", name: g }, g]), ...(loose ? [[{ kind: "none" }, T.ungrouped] as [Tab, string]] : [])]
   tabsEl.hidden = !groups.length
   html(tabsEl, tabs.map(([t, label], i) => {
     const on = t.kind === tab.kind && (t.kind !== "group" || (tab.kind === "group" && tab.name === t.name))
@@ -138,7 +139,7 @@ export function renderManifest() {
   }
   if (status && !count[status]) status = ""
   html(statusEl, (["attention", "offline", "idle"] as const).filter((k) => count[k])
-    .map((k) => `<button type="button" class="word" data-status="${k}" aria-pressed="${status === k}">${{ attention: "Attention", offline: "Offline", idle: "Awaiting" }[k]}<sup>${count[k]}</sup></button>`).join(""))
+    .map((k) => `<button type="button" class="word" data-status="${k}" aria-pressed="${status === k}">${T.filter[k]}<sup>${count[k]}</sup></button>`).join(""))
 
   listEl.classList.toggle("no-price", !S.config.show_price)
   const matched = S.nodes.filter(matches)
@@ -163,7 +164,7 @@ export function renderManifest() {
       el.className = "row"
       el.tabIndex = 0
       el.dataset.id = String(n.id)
-      el.innerHTML = ROW
+      el.innerHTML = ROW()
       rowEls.set(n.id, el)
     }
     if (bodyEl.children[i] !== el) {
@@ -176,7 +177,7 @@ export function renderManifest() {
   // More below: another two screenfuls each time; all shown, a way back to the first.
   const rest = matched.length - shown.length
   moreEl.hidden = matched.length <= page
-  html(moreBtn, rest > 0 ? `<span>View more</span><small>${rest} more</small><i></i>` : `<span>Show less</span><small>${matched.length} nodes</small>`)
+  html(moreBtn, rest > 0 ? `<span>${T.viewMore}</span><small>${T.nMore(rest)}</small><i></i>` : `<span>${T.showLess}</span><small>${T.nNodes(matched.length)}</small>`)
   moreBtn.dataset.rest = String(rest)
 
   // The line under the heading follows the group shown, as the figures should.
@@ -185,10 +186,17 @@ export function renderManifest() {
   for (const n of inGroup) if (n.metrics) { up += n.metrics.net_tx; dn += n.metrics.net_rx }
   const soon = inGroup.filter((n) => n.expires_in != null && n.expires_in >= 0 && n.expires_in <= 7).length
   K("man-line").textContent = [
-    `${inGroup.filter((n) => n.online).length} of ${inGroup.length} online`,
+    T.onlineOf(inGroup.filter((n) => n.online).length, inGroup.length),
     `↑ ${rate(up)} ↓ ${rate(dn)}`,
-    soon && `${soon} expiring within a week`,
+    soon && T.expiringWeek(soon),
   ].filter(Boolean).join(" · ")
+}
+
+/** The language changed: rows are built again, their fixed labels with them. */
+export function relangManifest() {
+  for (const el of rowEls.values()) el.remove()
+  rowEls.clear()
+  renderManifest()
 }
 
 /** Shows the nodes behind one part of the title's sentence. */

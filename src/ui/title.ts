@@ -2,6 +2,7 @@
 // Each part of the sentence is a link that filters the manifest to those nodes.
 import { bytesH, rateH } from "../lib/format.ts"
 import { K, html } from "../lib/dom.ts"
+import { T } from "../lib/i18n.ts"
 import { level } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 
@@ -27,14 +28,14 @@ export function renderTitle() {
 
   const link = (f: string, lv: string, text: string) => `<button type="button" class="vlink" data-filter="${f}"${lv ? ` data-level="${lv}"` : ""}>${text}</button>`
   const parts: string[] = []
-  if (off) parts.push(link("offline", "crit", `${off} disconnected`))
-  if (idle) parts.push(link("idle", "", `${idle} awaiting`))
-  if (warn) parts.push(link("attention", "warn", `${warn} need${warn > 1 ? "" : "s"} attention`))
+  if (off) parts.push(link("offline", "crit", T.disconnected(off)))
+  if (idle) parts.push(link("idle", "", T.awaitingN(idle)))
+  if (warn) parts.push(link("attention", "warn", T.attentionN(warn)))
   const sentence = S.error && !ns.length
-    ? S.error === "private" ? 'This status page is private <i class="sep">·</i> <a href="/admin">Sign in</a>' : "Waiting for the hub"
-    : !ns.length ? (S.ready ? "No nodes yet" : "") : parts.length
+    ? S.error === "private" ? `${T.private} <i class="sep">·</i> <a href="/admin">${T.signIn}</a>` : T.waitingHub
+    : !ns.length ? (S.ready ? T.noNodes : "") : parts.length
       ? parts.map((p, i) => (i < parts.length - 1 ? `<span class="vp">${p} <i class="sep">·</i></span>` : p)).join(" ")
-      : `All ${ns.length} nodes connected`
+      : T.allConnected(ns.length)
   html(K("verdict"), sentence)
   // Nothing to show (the page is private, the hub is unreachable): the title alone.
   document.body.toggleAttribute("data-empty", (S.ready || !!S.error) && !ns.length)

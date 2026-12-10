@@ -1,5 +1,7 @@
 // Every figure on the page passes through here. Pure functions only, so that
-// format.test.ts can run them under plain Node.
+// format.test.ts can run them under plain Node. Spans of time and billing
+// periods are written in the page's language.
+import { lang } from "./i18n.ts"
 
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
@@ -31,28 +33,37 @@ export const rateH = (n: number) => {
 
 export const pct = (used: number, total: number) => (total > 0 ? (100 * used) / total : 0)
 
+// Units of time: tight in English (5h), spaced in Chinese (5 小时), as each is set.
+const UNIT = {
+  en: { s: "s", m: "m", mAgo: "m", min: " min", h: "h", d: "d" },
+  zh: { s: " 秒", m: " 分", mAgo: " 分钟", min: " 分钟", h: " 小时", d: " 天" },
+}
+
 /** How long ago, in the largest unit that reads naturally: 40s, 12m, 5h, 3d. */
 export function ago(s: number | null): string {
   if (s == null) return "—"
-  if (s < 90) return `${Math.round(s)}s`
-  if (s < 5400) return `${Math.round(s / 60)}m`
-  if (s < 172800) return `${Math.round(s / 3600)}h`
-  return `${Math.round(s / 86400)}d`
+  const u = UNIT[lang()]
+  if (s < 90) return `${Math.round(s)}${u.s}`
+  if (s < 5400) return `${Math.round(s / 60)}${u.mAgo}`
+  if (s < 172800) return `${Math.round(s / 3600)}${u.h}`
+  return `${Math.round(s / 86400)}${u.d}`
 }
 
 /** A span of minutes: 40 min, 2h 10m, 3d 4h. */
 export function dur(min: number): string {
+  const u = UNIT[lang()]
   min = Math.round(min)
-  if (min < 60) return `${min} min`
-  if (min < 1440) return `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`
-  return `${Math.floor(min / 1440)}d ${Math.floor((min % 1440) / 60)}h`
+  if (min < 60) return `${min}${u.min}`
+  if (min < 1440) return `${Math.floor(min / 60)}${u.h}${min % 60 ? ` ${min % 60}${u.m}` : ""}`
+  return `${Math.floor(min / 1440)}${u.d} ${Math.floor((min % 1440) / 60)}${u.h}`
 }
 
 export function uptime(s: number): string {
+  const u = UNIT[lang()]
   const d = Math.floor(s / 86400)
   const h = Math.floor((s % 86400) / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`
+  return d ? `${d}${u.d} ${h}${u.h}` : h ? `${h}${u.h} ${m}${u.m}` : `${m}${u.m}`
 }
 
 // The locale is fixed so the figure does not vary with the visitor's language,
@@ -81,11 +92,16 @@ export function months(cycle: string): number {
   return NAMED[cycle] ?? Number(/^(\d+)m$/.exec(cycle)?.[1])
 }
 
+const PER = {
+  en: { once: " once", mo: "/mo", yr: "/yr", mos: (m: number) => `/${m}mo`, yrs: (y: number) => `/${y}yr` },
+  zh: { once: " 一次性", mo: "/月", yr: "/年", mos: (m: number) => `/${m} 个月`, yrs: (y: number) => `/${y} 年` },
+}
+
 /** The price as a plan reads: ¥29.90/mo, US$49.99/yr, US$120.00 once; empty when unpriced. */
 export function price(amount: number, currency: string, cycle: string): string {
   if (!(amount > 0)) return ""
-  const m = months(cycle)
-  const per = m === 0 ? " once" : !m ? "" : m === 1 ? "/mo" : m === 12 ? "/yr" : m % 12 ? `/${m}mo` : `/${m / 12}yr`
+  const m = months(cycle), p = PER[lang()]
+  const per = m === 0 ? p.once : !m ? "" : m === 1 ? p.mo : m === 12 ? p.yr : m % 12 ? p.mos(m) : p.yrs(m / 12)
   return `${money(amount, currency)}${per}`
 }
 

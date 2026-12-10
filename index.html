@@ -18,25 +18,25 @@
 </div>
 
 <main class="app">
-  <section class="ch title" id="top" data-label="Status">
+  <section class="ch title" id="top" data-label="Status" data-i18n-data-label="status">
     <p class="eyebrow" data-k="date"></p>
     <h1 class="name" data-k="site"></h1>
     <i class="rule"></i>
     <p class="verdict" data-k="verdict" aria-live="polite"></p>
     <p class="notice" data-k="notice" hidden></p>
     <dl class="figs">
-      <div><dt>Nodes</dt><dd data-k="online">—</dd></div>
-      <div><dt>Upload</dt><dd data-k="up">—</dd></div>
-      <div><dt>Download</dt><dd data-k="down">—</dd></div>
-      <div><dt>This month</dt><dd data-k="month">—</dd></div>
+      <div><dt data-i18n="nodes">Nodes</dt><dd data-k="online">—</dd></div>
+      <div><dt data-i18n="upload">Upload</dt><dd data-k="up">—</dd></div>
+      <div><dt data-i18n="download">Download</dt><dd data-k="down">—</dd></div>
+      <div><dt data-i18n="thisMonth">This month</dt><dd data-k="month">—</dd></div>
     </dl>
-    <button class="begin" type="button" data-go="next"><span>Begin</span><i></i></button>
+    <button class="begin" type="button" data-go="next"><span data-i18n="begin">Begin</span><i></i></button>
   </section>
 
-  <section class="ch" id="network" data-label="Network">
+  <section class="ch" id="network" data-label="Network" data-i18n-data-label="network">
     <header class="ch-h">
       <span class="num"></span>
-      <div><h2>Network</h2><p data-k="net-line"></p></div>
+      <div><h2 data-i18n="network">Network</h2><p data-k="net-line"></p></div>
     </header>
     <div class="map-frame">
       <div class="map-scroll">
@@ -53,44 +53,44 @@
     <p class="nowhere" hidden></p>
   </section>
 
-  <section class="ch" id="nodes" data-label="Manifest">
+  <section class="ch" id="nodes" data-label="Manifest" data-i18n-data-label="manifest">
     <header class="ch-h">
       <span class="num"></span>
-      <div><h2>Manifest</h2><p data-k="man-line"></p></div>
+      <div><h2 data-i18n="manifest">Manifest</h2><p data-k="man-line"></p></div>
     </header>
     <div class="toolbar">
-      <nav class="tabs" role="tablist" aria-label="Groups"></nav>
+      <nav class="tabs" role="tablist" aria-label="Groups" data-i18n-aria-label="groups"></nav>
       <div class="finds">
         <div class="status"></div>
-        <input class="find" type="search" placeholder="Search" aria-label="Search nodes" autocomplete="off" spellcheck="false">
+        <input class="find" type="search" placeholder="Search" aria-label="Search nodes" data-i18n-placeholder="search" data-i18n-aria-label="searchNodes" autocomplete="off" spellcheck="false">
       </div>
     </div>
     <div class="rows">
       <div class="rows-head" aria-hidden="true">
-        <span>Node</span><span class="c">Upload</span><span class="c">Download</span><span class="c">CPU</span><span class="c">Memory</span>
-        <span class="c c-disk">Disk</span><span class="c">Traffic</span><span class="c c-exp">Expires</span><span class="c c-price">Plan</span>
+        <span data-i18n="node">Node</span><span class="c" data-i18n="upload">Upload</span><span class="c" data-i18n="download">Download</span><span class="c" data-i18n="cpu">CPU</span><span class="c" data-i18n="memory">Memory</span>
+        <span class="c c-disk" data-i18n="disk">Disk</span><span class="c" data-i18n="traffic">Traffic</span><span class="c c-exp" data-i18n="expires">Expires</span><span class="c c-price" data-i18n="plan">Plan</span>
       </div>
       <div class="rows-body"></div>
     </div>
-    <p class="empty" hidden>No nodes match</p>
+    <p class="empty" hidden data-i18n="noMatch">No nodes match</p>
     <div class="more" hidden><button type="button" class="more-btn"></button></div>
   </section>
 
-  <section class="ch" id="record" data-label="Record">
+  <section class="ch" id="record" data-label="Record" data-i18n-data-label="record">
     <header class="ch-h">
       <span class="num"></span>
-      <div><h2>Record</h2><p data-k="rec-line">Reading the record.</p></div>
+      <div><h2 data-i18n="record">Record</h2><p data-k="rec-line" data-i18n="readingLine">Reading the record.</p></div>
     </header>
     <dl class="readouts" data-k="rec-figs"></dl>
     <div class="log">
       <div class="rec-table">
-        <div class="rec-top"><h4 class="rec-h">Presence · Signal</h4><div class="rec-ranges"></div></div>
+        <div class="rec-top"><h4 class="rec-h" data-i18n="presence">Presence · Signal</h4><div class="rec-ranges"></div></div>
         <div class="rec-head"></div>
-        <div class="rec-rows"><p class="rec-note">Reading the record</p></div>
+        <div class="rec-rows"><p class="rec-note" data-i18n="reading">Reading the record</p></div>
         <div class="rec-tip" hidden></div>
       </div>
       <div class="trail-wrap">
-        <h4 class="rec-h">Log</h4>
+        <h4 class="rec-h" data-i18n="log">Log</h4>
         <ol class="trail"></ol>
       </div>
     </div>
@@ -102,7 +102,7 @@
   </footer>
 </main>
 
-<nav class="chap-nav" aria-label="Chapters"></nav>
+<nav class="chap-nav" aria-label="Chapters" data-i18n-aria-label="chapters"></nav>
 
 <div class="hud">
   <div class="hud-l">
@@ -112,12 +112,13 @@
   </div>
   <div class="hud-r">
     <span class="live" data-k="live"><i></i><span>Live</span></span>
-    <button type="button" class="word" data-k="weather" aria-label="Weather">Auto</button>
+    <button type="button" class="word" data-k="lang" aria-label="Language" data-i18n-aria-label="language">EN</button>
+    <button type="button" class="word" data-k="weather" aria-label="Weather" data-i18n-aria-label="weather">Auto</button>
     <a class="word" data-k="admin" href="/admin">Sign in</a>
   </div>
 </div>
 
-<aside class="dossier" hidden aria-label="Node" tabindex="-1"></aside>
+<aside class="dossier" hidden aria-label="Node" data-i18n-aria-label="node" tabindex="-1"></aside>
 
 </body>
 </html>

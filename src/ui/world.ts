@@ -6,6 +6,7 @@
 // The weather follows the network unless set: clear while every node is
 // connected, rain once one is lost, heavier the more are.
 import { $, $$, K, dprOf, sizeCanvas, smooth, still, store } from "../lib/dom.ts"
+import { T } from "../lib/i18n.ts"
 import { level } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 
@@ -333,7 +334,7 @@ export function syncSky() {
     rainSync()
   }
   setWeather(w)
-  K("weather").textContent = sky[0].toUpperCase() + sky.slice(1)
+  K("weather").textContent = T.sky[sky]
 }
 
 export function initWorld() {
@@ -345,7 +346,7 @@ export function initWorld() {
   rainSize()
   const last = store.get("strand-weather")
   setWeather(sky !== "auto" ? sky : last === "clear" ? "clear" : "rain", false)
-  K("weather").textContent = sky[0].toUpperCase() + sky.slice(1)
+  K("weather").textContent = T.sky[sky]
   K("weather").addEventListener("click", () => {
     sky = SKIES[(SKIES.indexOf(sky) + 1) % SKIES.length]
     store.set("strand-sky", sky)

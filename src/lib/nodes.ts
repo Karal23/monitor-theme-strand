@@ -4,6 +4,7 @@
 // why, and in a word.
 import type { Metrics, Node } from "../types.ts"
 import { ago, pct } from "./format.ts"
+import { T } from "./i18n.ts"
 
 const METRIC_KEYS = ["uptime", "cpu", "mem_total", "mem_used", "swap_total", "swap_used", "disk_total", "disk_used",
   "net_rx", "net_tx", "tcp", "udp", "procs"] as const
@@ -54,15 +55,18 @@ export function concern(n: Node): string | null {
   const m = n.metrics
   if (!n.online || !m) return null
   const d = n.expires_in
-  if (d != null && d <= 3) return d < 0 ? "Expired" : d === 0 ? "Expires today" : `Expires in ${d}d`
-  if (n.traffic_limit > 0 && n.month_used / n.traffic_limit >= 0.9) return `Traffic ${Math.round(pct(n.month_used, n.traffic_limit))}%`
-  if (m.cpu >= 90) return `CPU ${Math.round(m.cpu)}%`
+  if (d != null && d <= 3) return d < 0 ? T.expired : d === 0 ? T.expiresToday : T.expiresIn(d)
+  if (n.traffic_limit > 0 && n.month_used / n.traffic_limit >= 0.9) return T.trafficPct(Math.round(pct(n.month_used, n.traffic_limit)))
+  if (m.cpu >= 90) return T.cpuPct(Math.round(m.cpu))
   const mp = pct(m.mem_used, m.mem_total)
-  if (mp >= 90) return `Memory ${Math.round(mp)}%`
+  if (mp >= 90) return T.memPct(Math.round(mp))
   const dp = pct(m.disk_used, m.disk_total)
-  if (dp >= 92) return `Disk ${Math.round(dp)}%`
+  if (dp >= 92) return T.diskPct(Math.round(dp))
   return null
 }
+
+/** Whether `concern` names the node's plan running out (it comes before anything else). */
+export const expiryFirst = (n: Node) => n.online && !!n.metrics && n.expires_in != null && n.expires_in <= 3
 
 /**
  * crit: lost, having reported before. idle: not reporting yet -- connected and
@@ -77,8 +81,8 @@ export function level(n: Node): Level {
 
 /** The state in a word or two, for the corner of a card. */
 export function stateWord(n: Node): string {
-  if (!n.online) return n.last_seen_ago != null ? `Offline · ${ago(n.last_seen_ago)}` : "Not connected"
-  return n.metrics ? concern(n) ?? "Online" : "Awaiting"
+  if (!n.online) return n.last_seen_ago != null ? T.offlineFor(ago(n.last_seen_ago)) : T.notConnected
+  return n.metrics ? concern(n) ?? T.online : T.awaiting
 }
 
 /** Groups in the order of the first node carrying each: the operator's node order decides. */

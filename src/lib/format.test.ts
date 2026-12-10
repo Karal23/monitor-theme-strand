@@ -1,4 +1,5 @@
 import { ago, bytes, dur, months, price, rate, size, uptime, windows } from "./format.ts"
+import { guessLang, setLang } from "./i18n.ts"
 import { done, eq } from "./test.ts"
 
 // three digits at most before the point; more places as the figure shrinks
@@ -46,5 +47,24 @@ eq(windows(7).map(([, l]) => l), ["1H", "6H", "24H", "7D"], "a week kept")
 eq(windows(1).map(([, l]) => l), ["1H", "6H", "24H"], "a day kept")
 eq(windows(92).map(([h]) => h), [1, 6, 24, 168, 720, 2208], "90 days dropped beside 92")
 eq(windows(30, [24, 168, 720]).map(([h]) => h), [24, 168, 720], "the record's windows")
+
+// in Chinese: spans and billing periods in words, figures unchanged
+setLang("zh")
+eq(ago(600), "10 分钟", "minutes ago, in Chinese")
+eq(ago(5 * 3600), "5 小时", "hours ago, in Chinese")
+eq(dur(45), "45 分钟", "a short span, in Chinese")
+eq(dur(130), "2 小时 10 分", "hours and minutes, in Chinese")
+eq(uptime(30 * 86400 + 3600 * 5), "30 天 5 小时", "uptime, in Chinese")
+eq(price(29.9, "CNY", "monthly"), "¥29.90/月", "a month, in Chinese")
+eq(price(150000, "KRW", "60m"), "₩150,000/5 年", "five years, in Chinese")
+eq(price(18, "EUR", "semiannual"), "€18.00/6 个月", "half a year, in Chinese")
+eq(price(120, "USD", "once"), "US$120.00 一次性", "once, in Chinese")
+eq(bytes(5e11, 1000), "500 GB", "sizes are the same in either")
+setLang("en")
+
+eq(guessLang(["zh-CN", "en"]), "zh", "a Chinese browser")
+eq(guessLang(["zh-TW"]), "zh", "traditional Chinese reads simplified before English")
+eq(guessLang(["en-US", "zh-CN"]), "en", "the first preference decides")
+eq(guessLang([]), "en", "no preference")
 
 done("format")

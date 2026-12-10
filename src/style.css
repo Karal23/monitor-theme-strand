@@ -24,11 +24,23 @@
   --crit: #ef9a8e;
   --crit-deep: #d0574c;
   --glass: linear-gradient(rgba(12, 21, 38, .62), rgba(5, 10, 19, .72));
-  --font: "Jost", "Avenir Next", "Futura", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --font-latin: "Jost", "Avenir Next", "Futura";
+  --font-system: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "Segoe UI", system-ui, sans-serif;
+  --font: var(--font-latin), var(--font-system);
   --gutter: clamp(18px, 7vw, 120px);
   scrollbar-color: rgba(150, 185, 240, .3) transparent;
   caret-color: var(--blue-lit);
 }
+
+/* 中文界面：页面的字号是按细宽的拉丁大写定的，同样的字号下汉字太小。这里给系统中文字体起一个别名，只把汉字和
+   全角标点放大，数字和单位照旧；找不到这些字体时退回下面的字体栈，只是不放大。 */
+@font-face { font-family: "Strand Han"; font-weight: 100 349; size-adjust: 116%; unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  src: local("PingFangSC-Light"), local("PingFang SC Light"), local("Microsoft YaHei UI Light"), local("Microsoft YaHei Light"), local("MicrosoftYaHeiLight"), local("Noto Sans CJK SC Light"), local("NotoSansCJKsc-Light"), local("Noto Sans SC Light"), local("NotoSansSC-Light"), local("Source Han Sans SC Light"), local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"); }
+@font-face { font-family: "Strand Han"; font-weight: 350 449; size-adjust: 116%; unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  src: local("PingFangSC-Regular"), local("PingFang SC Regular"), local("Microsoft YaHei UI"), local("Microsoft YaHei"), local("MicrosoftYaHei"), local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"), local("Noto Sans SC"), local("NotoSansSC-Regular"), local("Source Han Sans SC"); }
+@font-face { font-family: "Strand Han"; font-weight: 450 900; size-adjust: 116%; unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  src: local("PingFangSC-Medium"), local("PingFang SC Medium"), local("Microsoft YaHei UI Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"), local("Noto Sans CJK SC Medium"), local("NotoSansCJKsc-Medium"), local("Noto Sans SC Medium"), local("NotoSansSC-Medium"), local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"); }
+html:lang(zh) { --font: var(--font-latin), "Strand Han", var(--font-system); }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -87,6 +99,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .title::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(64% 52% at 50% 54%, rgba(6, 12, 22, .55), rgba(6, 12, 22, 0)); }
 .title .eyebrow { color: rgba(240, 245, 252, .86); text-shadow: 0 0 6px rgba(4, 10, 20, .75); }
 .name { margin-top: 26px; padding-left: .42em; font: 200 clamp(40px, 8.4vw, 124px)/1.05 var(--font); letter-spacing: .42em; text-transform: uppercase; color: #f7f9fd; text-wrap: balance; overflow-wrap: anywhere; }
+html:lang(zh) .name { font-family: var(--font-latin), var(--font-system); } /* 站点名不随语言变大小 */
 .rule { display: block; width: 160px; height: 1px; margin: 34px auto 30px; background: linear-gradient(90deg, transparent, var(--blue-lit), transparent); box-shadow: var(--glow); }
 .verdict { max-width: 900px; padding-left: .3em; font: 300 clamp(14px, 1.7vw, 21px)/1.5 var(--font); letter-spacing: .3em; text-transform: uppercase; color: #f1f5fb; text-wrap: balance; }
 .verdict .sep { margin: 0 .2em 0 0; font-style: normal; opacity: .55; }

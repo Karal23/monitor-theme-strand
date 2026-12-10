@@ -1,4 +1,5 @@
-import { concern, daysUntil, groupsOf, level, normalize, stateWord } from "./nodes.ts"
+import { setLang } from "./i18n.ts"
+import { concern, daysUntil, expiryFirst, groupsOf, level, normalize, stateWord } from "./nodes.ts"
 import { done, eq } from "./test.ts"
 
 const metrics = {
@@ -29,6 +30,16 @@ eq(stateWord(node({ online: false, metrics: null, last_seen_ago: 5 * 3600 })), "
 eq(stateWord(node({ online: false, metrics: null, last_seen_ago: null })), "Not connected", "never seen")
 eq(level(node({ online: false, metrics: null, last_seen_ago: null })), "idle", "a node never up is not an outage")
 eq(stateWord(node({ metrics: null })), "Awaiting", "awaiting")
+eq(expiryFirst(node({ expires_in: 2, metrics: { ...metrics, cpu: 99 } })), true, "an expiry is named first")
+eq(expiryFirst(node({ expires_in: 5 })), false, "a week out is not a concern yet")
+
+// the same states in Chinese
+setLang("zh")
+eq(concern(node({ expires_in: 2 })), "2 天后到期", "expiry, in Chinese")
+eq(concern(node({ traffic_limit: 100, month_used: 95 })), "流量 95%", "traffic, in Chinese")
+eq(stateWord(node({ online: false, metrics: null, last_seen_ago: 5 * 3600 })), "离线 · 5 小时", "offline for, in Chinese")
+eq(stateWord(node()), "在线", "online, in Chinese")
+setLang("en")
 
 // older hubs: missing keys get their defined fallbacks
 {

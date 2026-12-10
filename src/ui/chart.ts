@@ -2,6 +2,7 @@
 // that fades, gaps where the node was silent, a readout that follows the pointer.
 import { clamp, sizeCanvas } from "../lib/dom.ts"
 import { hhmm, mmdd } from "../lib/format.ts"
+import { T } from "../lib/i18n.ts"
 
 export type Series = { name: string; color: string; glow?: boolean; fill?: boolean; pts: [number, number | null][]; band?: [number, number, number | undefined][] }
 export type Spec = {
@@ -47,7 +48,7 @@ export function plot(box: HTMLElement, spec: Spec) {
   const summary = () => {
     if (spec.series.length === 1) {
       const vs = values(spec.series[0])
-      return vs.length ? `avg ${spec.fmt(vs.reduce((a, b) => a + b, 0) / vs.length)} · peak ${spec.fmt(Math.max(...vs))}` : "No data"
+      return vs.length ? T.avgPeak(spec.fmt(vs.reduce((a, b) => a + b, 0) / vs.length), spec.fmt(Math.max(...vs))) : T.noData
     }
     return spec.series.map((s) => {
       const last = [...s.pts].reverse().find(([, v]) => v != null)

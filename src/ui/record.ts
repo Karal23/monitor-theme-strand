@@ -6,6 +6,7 @@
 import { $, K, clamp, esc, html } from "../lib/dom.ts"
 import { history as readHistory } from "../lib/history.ts"
 import { dur, hhmm, mmdd } from "../lib/format.ts"
+import { T, lang } from "../lib/i18n.ts"
 import { level } from "../lib/nodes.ts"
 import { digest, group, median, type Digest, type Tick } from "../lib/record.ts"
 import { S, hubNow } from "../state.ts"
@@ -25,9 +26,7 @@ const R = {
   probes: [] as { id: string; name: string }[],
   loaded: false, busy: false, visible: false, sig: "", enabled: true,
 }
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const label = (h: number) => (h < 48 ? `${h}H` : `${Math.round(h / 24)}D`)
-const spanWords = (h: number) => (h < 48 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.round(h / 24)} days`)
 /** Probe columns past this many become one Latency column; each is in the node's own panel. */
 const MAX_PROBE_COLUMNS = 4
 
@@ -89,17 +88,17 @@ function events(): LogEvent[] {
     const lost = !n.online && n.last_seen > 0
     for (const o of r?.outs ?? []) {
       if (lost && o.to >= r!.t1) continue // still going: logged once below, at the exact moment
-      ev.push({ t: o.from, approx: r!.step >= 3600, n, kind: "dark", what: `${dur(o.miss)} without reports` })
+      ev.push({ t: o.from, approx: r!.step >= 3600, n, kind: "dark", what: T.withoutReports(dur(o.miss)) })
     }
-    if (lost) ev.push({ t: now - (n.last_seen_ago ?? 0), n, kind: "lost", what: `Lost contact · dark for ${dur((n.last_seen_ago ?? 0) / 60)}` })
+    if (lost) ev.push({ t: now - (n.last_seen_ago ?? 0), n, kind: "lost", what: T.lostContact(dur((n.last_seen_ago ?? 0) / 60)) })
     // Expiry on the hub's calendar (expires_in), never this browser's: a visitor
     // in another time zone would otherwise see it a day off.
     const d = n.expires_in
     if (d != null && d <= 7 && d >= -Math.ceil(R.hours / 24)) {
       ev.push({
         t: now + d * 86400, n, kind: d < 0 ? "expired" : "expiry",
-        stamp: [String(n.expires_at ?? "").slice(5) || "—", d === 0 ? "Today" : d < 0 ? `${-d}d ago` : `In ${d}d`],
-        what: d < 0 ? "Plan expired" : d === 0 ? "Plan expires today" : `Plan expires in ${d} days`,
+        stamp: [String(n.expires_at ?? "").slice(5) || "—", d === 0 ? T.today : d < 0 ? T.daysAgo(-d) : T.inDays(d)],
+        what: d < 0 ? T.planExpired : d === 0 ? T.planToday : T.planIn(d),
       })
     }
   }
@@ -121,13 +120,13 @@ const MARK = {
 }
 function trail() {
   const ev = events()
-  if (!ev.length) return '<li class="quiet">Nothing to report. Every node kept in touch.</li>'
+  if (!ev.length) return `<li class="quiet">${T.quiet}</li>`
   const today = new Date().toDateString()
   return ev.slice(0, 12).map((e) => {
     const d = new Date(e.t * 1000)
     const [big, small] = e.stamp ?? [
       e.approx ? mmdd(e.t * 1000) : hhmm(e.t * 1000),
-      d.toDateString() === today ? "Today" : e.approx ? DAYS[d.getDay()] : mmdd(e.t * 1000),
+      d.toDateString() === today ? T.today : e.approx ? T.wday[d.getDay()] : mmdd(e.t * 1000),
     ]
     return `<li data-id="${e.n.id}" data-kind="${e.kind}"><time><b>${big}</b><small>${small}</small></time>${MARK[e.kind]}`
       + `<div><b>${esc(e.n.name)}${e.more ? ` <em>+${e.more}</em>` : ""}</b><small>${esc(e.what)}</small></div></li>`
@@ -146,7 +145,7 @@ function columns() {
     return P.map((p) => ({ name: p.name, of: (r?: Digest) => ({ ms: r?.ping[p.id], loss: r?.loss[p.id] ?? 0 }) }))
   }
   return [{
-    name: "Latency",
+    name: T.latency,
     of: (r?: Digest) => ({
       ms: mean(P.map((p) => r?.ping[p.id]).filter((v): v is number => v != null)) ?? undefined,
       loss: Math.max(0, ...P.map((p) => r?.loss[p.id] ?? 0)),
@@ -164,7 +163,7 @@ function rowsHTML(marks: number) {
     const lats = cols.map((c) => {
       const { ms, loss } = c.of(r)
       return `<span class="lat"><i class="lat-n">${esc(c.name)}</i>${ms == null ? "<b>—</b>" : `<b>${Math.round(ms)}<em>ms</em></b>`}`
-        + `${loss >= 0.5 ? `<small data-level="${lossLevel(loss)}">${loss.toFixed(1)}% loss</small>` : ""}</span>`
+        + `${loss >= 0.5 ? `<small data-level="${lossLevel(loss)}">${T.loss(loss.toFixed(1))}</small>` : ""}</span>`
     }).join("")
     return `<div class="rec-row" data-id="${n.id}" tabindex="0"><span class="rec-name"><i class="dia" data-level="${level(n)}"></i><b title="${esc(n.name)}">${esc(n.name)}</b></span>`
       + `<span class="marks">${ticks.map((k, i) => `<i data-i="${i}" data-level="${k.level}"></i>`).join("")}</span>`
@@ -181,7 +180,7 @@ export function renderRecord() {
   R.table.style.setProperty("--np", String(Math.max(1, cols.length)))
   R.table.style.setProperty("--lats", `${cols.length * 72}px`)
   // Rows are rebuilt when the nodes, the probes or the width change; between, only each row's state.
-  const sig = `${R.hours}|${S.nodes.map((n) => n.id).join()}|${cols.map((c) => c.name).join()}|${R.data.size}|${R.rows.clientWidth}`
+  const sig = `${lang()}|${R.hours}|${S.nodes.map((n) => n.id).join()}|${cols.map((c) => c.name).join()}|${R.data.size}|${R.rows.clientWidth}`
   if (sig === R.sig) {
     for (const row of R.rows.children) {
       const n = S.byId.get(Number((row as HTMLElement).dataset.id))
@@ -192,7 +191,7 @@ export function renderRecord() {
   }
   R.sig = sig
   const from = ([...R.data.values()].find((r) => r.ticks.length)?.ticks[0].ts ?? hubNow() - R.hours * 3600) * 1000
-  R.head.innerHTML = `<span>Node</span><span class="rec-span"><span>${R.hours < 48 ? hhmm(from) : mmdd(from)}</span><span>Now</span></span><span>Uptime</span>`
+  R.head.innerHTML = `<span>${T.node}</span><span class="rec-span"><span>${R.hours < 48 ? hhmm(from) : mmdd(from)}</span><span>${T.recNow}</span></span><span>${T.recUptime}</span>`
     + `<span class="lats">${cols.map((c) => `<span title="${esc(c.name)}">${esc(c.name)}</span>`).join("")}</span>`
   // Laid out with every tick first; where that leaves under 6 px a tick, merged into fewer marks.
   R.rows.innerHTML = rowsHTML(Infinity)
@@ -210,15 +209,15 @@ export function renderRecord() {
   const per = R.probes.map((p) => ({ name: p.name, ms: median([...R.data.values()].map((r) => r.ping[p.id])) }))
   const all = median([...R.data.values()].map((r) => mean(Object.values(r.ping))))
   const figs: [string, string, string?][] = [
-    ["Availability", want ? `${pctUp(have / want).replace("%", "")}<small>%</small>` : "—"],
-    ["Incidents", String(outs)],
+    [T.availability, want ? `${pctUp(have / want).replace("%", "")}<small>%</small>` : "—"],
+    [T.incidents, String(outs)],
   ]
   if (R.probes.length) {
-    figs.push(["Latency · median", all == null ? "—" : `${Math.round(all)}<small>ms</small>`,
+    figs.push([T.latencyMedian, all == null ? "—" : `${Math.round(all)}<small>ms</small>`,
       per.map((p) => `<span>${esc(p.name)} <b>${p.ms == null ? "—" : Math.round(p.ms)}</b></span>`).join("")])
   }
   K("rec-figs").innerHTML = figs.map(([t, v, sub]) => `<div><dt>${esc(t)}</dt><dd>${v}${sub ? `<span class="rec-probes">${sub}</span>` : ""}</dd></div>`).join("")
-  K("rec-line").textContent = want ? `Nodes reported for ${pctUp(have / want)} of the last ${spanWords(R.hours)}.` : "No record yet."
+  K("rec-line").textContent = want ? T.recLine(pctUp(have / want), T.span(R.hours)) : T.noRecordLine
 }
 
 export function initRecord(enabled: boolean) {
@@ -254,7 +253,7 @@ export function initRecord(enabled: boolean) {
     const a = k.ts * 1000, b = Math.min(k.ts + k.step, hubNow()) * 1000
     const sameDay = new Date(a).toDateString() === new Date(b - 1).toDateString()
     const when = `${mmdd(a)} ${hhmm(a)} – ${sameDay ? "" : `${mmdd(b)} `}${hhmm(b)}`
-    const what = k.level === "none" ? "No record yet" : `${(100 * (1 - k.miss / k.expect)).toFixed(k.miss ? 1 : 0)}% reported${k.miss >= 1 ? ` · ${dur(k.miss)} missing` : ""}`
+    const what = k.level === "none" ? T.noRecord : `${T.reported((100 * (1 - k.miss / k.expect)).toFixed(k.miss ? 1 : 0))}${k.miss >= 1 ? ` · ${T.missing(dur(k.miss))}` : ""}`
     R.tip.innerHTML = `${esc(S.byId.get(id)?.name)}<small>${when}</small><small>${what}</small>`
     R.tip.hidden = false
     const box = R.table.getBoundingClientRect(), r = i.getBoundingClientRect(), tw = R.tip.offsetWidth

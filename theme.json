@@ -2,7 +2,7 @@
   "name": "Strand",
   "short": "strand",
   "description": "雾、苔原和雨里的状态页：节点地图、清单与三十天的在线记录",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Karal23",
   "url": "https://github.com/Karal23/monitor-theme-strand",
   "config": [

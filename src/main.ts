@@ -5,13 +5,14 @@ import "./style.css"
 import { ApiError, api, feed } from "./lib/api.ts"
 import { loadConfig } from "./lib/config.ts"
 import { K, $ } from "./lib/dom.ts"
+import { T } from "./lib/i18n.ts"
 import { normalize } from "./lib/nodes.ts"
 import { S } from "./state.ts"
 import type { Me } from "./types.ts"
-import { closeNode, drawHistory, initDossier, retitle, route, updateDossier } from "./ui/dossier.ts"
-import { initHud, layoutChapters } from "./ui/hud.ts"
+import { closeNode, drawHistory, initDossier, relangDossier, retitle, route, updateDossier } from "./ui/dossier.ts"
+import { initHud, initLang, layoutChapters } from "./ui/hud.ts"
 import { closePick, drawMap, initMap, renderMap } from "./ui/map.ts"
-import { initManifest, renderManifest } from "./ui/manifest.ts"
+import { initManifest, relangManifest, renderManifest } from "./ui/manifest.ts"
 import { initRecord, recordReady, renderRecord } from "./ui/record.ts"
 import { renderNotice, renderTitle } from "./ui/title.ts"
 import { applyConfig, initWorld, resizeWorld, syncSky } from "./ui/world.ts"
@@ -70,6 +71,17 @@ function setSite(name: string) {
   retitle()
 }
 
+/** Everything written so far, again in the language just chosen. */
+function relang() {
+  renderTitle()
+  syncSky()
+  if (!S.ready) return
+  if (S.config.show_map) renderMap(true)
+  relangManifest()
+  renderRecord()
+  relangDossier()
+}
+
 // Chapters the operator turned off are not built at all.
 function applyChapters() {
   $("#network").hidden = !S.config.show_map
@@ -77,6 +89,7 @@ function applyChapters() {
   layoutChapters()
 }
 
+initLang(relang)
 initWorld()
 initHud()
 initMap()
@@ -102,7 +115,7 @@ api<Me>("/me").then((me) => {
   setSite(me.site_name)
   // A deep link may open before /me arrives; rebuild its history ranges now.
   if (S.ready) route()
-  if (me.authed) K("admin").textContent = "Admin"
+  if (me.authed) K("admin").textContent = T.admin
   else if (me.public_page === false) fail(new ApiError(401, ""))
 }).catch(fail)
 

@@ -1,5 +1,6 @@
 // Reading the hub: one request helper, and the live feed of nodes over the
 // WebSocket with polling beneath it.
+import { T } from "./i18n.ts"
 
 export class ApiError extends Error {
   status: number
@@ -16,7 +17,7 @@ export class ApiError extends Error {
  */
 async function failure(res: Response): Promise<ApiError> {
   const text = res.headers.get("content-type")?.startsWith("text/plain") ? (await res.text()).trim() : ""
-  return new ApiError(res.status, text || (res.status >= 500 ? `The hub can't be reached (HTTP ${res.status})` : `Request blocked (HTTP ${res.status})`))
+  return new ApiError(res.status, text || (res.status >= 500 ? T.unreachable(res.status) : T.blocked(res.status)))
 }
 
 // A request over a connection that died without closing (a phone's NAT forgot
@@ -32,12 +33,12 @@ export async function api<T>(path: string): Promise<T> {
       if (!res.ok) throw await failure(res)
       // A 200 carrying HTML is a proxy's page, not the hub's JSON.
       return (await res.json().catch((e) => {
-        throw e instanceof SyntaxError ? new ApiError(res.status, "The hub answered with something other than status data") : e
+        throw e instanceof SyntaxError ? new ApiError(res.status, T.notStatus) : e
       })) as T
     } catch (e) {
       if (e instanceof ApiError) throw e
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
-      if (!timedOut || attempt === RETRIES) throw new ApiError(0, "The network is unreachable")
+      if (!timedOut || attempt === RETRIES) throw new ApiError(0, T.offline)
     }
   }
 }

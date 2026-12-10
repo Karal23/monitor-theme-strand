@@ -5,6 +5,7 @@ import world from "../data/world.json"
 import { $, K, clamp, dprOf, esc, html, sizeCanvas, still } from "../lib/dom.ts"
 import { rate } from "../lib/format.ts"
 import { GEO, regionName } from "../lib/geo.ts"
+import { T } from "../lib/i18n.ts"
 import { level, stateWord, type Level } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 import type { Node } from "../types.ts"
@@ -83,7 +84,7 @@ function hints() {
   const side = (btn: HTMLElement, cs: Cluster[]) => {
     btn.hidden = !F.panning || !cs.length
     if (btn.hidden) return
-    ;(btn.querySelector("span") as HTMLElement).textContent = cs.length > 1 ? `${cs[0].name} · ${cs.length - 1} more` : cs[0].name
+    ;(btn.querySelector("span") as HTMLElement).textContent = cs.length > 1 ? T.andMore(cs[0].name, cs.length - 1) : cs[0].name
     btn.dataset.cc = cs[0].cc
   }
   side(F.left, M.clusters.filter((c) => c.x * W < x0 + 16).sort((p, q) => q.x - p.x))
@@ -265,15 +266,15 @@ export function renderMap(force = false) {
     if (!el) continue
     let up = 0, dn = 0
     for (const n of c.ns) if (n.metrics) { up += n.metrics.net_tx; dn += n.metrics.net_rx }
-    html(el, c.level === "crit" ? "<i>Lost</i>" : `<i class="up">↑ ${rate(up)}</i><i class="dn">↓ ${rate(dn)}</i>`)
+    html(el, c.level === "crit" ? `<i>${T.lost}</i>` : `<i class="up">↑ ${rate(up)}</i><i class="dn">↓ ${rate(dn)}</i>`)
   }
   const lost = S.nodes.filter((n) => !GEO[n.country])
   const nw = $(".nowhere")
   nw.hidden = !lost.length
-  if (lost.length) html(nw, `<small>Unplaced</small> ${lost.map((n) => esc(n.name)).join(" · ")}`)
+  if (lost.length) html(nw, `<small>${T.unplaced}</small> ${lost.map((n) => esc(n.name)).join(" · ")}`)
   if (M.picked) fillPick()
   const regions = new Set(S.nodes.map((n) => n.country).filter(Boolean)).size
-  K("net-line").textContent = `${S.nodes.filter((n) => n.online).length} of ${S.nodes.length} nodes connected across ${regions} ${regions === 1 ? "region" : "regions"}.`
+  K("net-line").textContent = T.netLine(S.nodes.filter((n) => n.online).length, S.nodes.length, regions)
 }
 
 function openPick(cc: string) {

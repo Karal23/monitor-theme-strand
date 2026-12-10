@@ -1,13 +1,25 @@
 // Where a node sits on the map. The hub gives a country, not a place, so each
 // country has one point: its capital, or the city its data centres gather in.
 
-let names: Intl.DisplayNames | null = null
-try { names = new Intl.DisplayNames(["en"], { type: "region" }) } catch { /* older browsers: codes only */ }
-const SHORT: Record<string, string> = { HK: "Hong Kong", MO: "Macau", KR: "Korea", US: "United States", GB: "United Kingdom", RU: "Russia", AE: "UAE", TW: "Taiwan" }
+import { lang } from "./i18n.ts"
+
+const names: Partial<Record<string, Intl.DisplayNames | null>> = {}
+const namer = (l: string) => {
+  if (names[l] === undefined) {
+    try { names[l] = new Intl.DisplayNames([l], { type: "region" }) } catch { names[l] = null /* older browsers: codes only */ }
+  }
+  return names[l]
+}
+// The short names a status page wants, where the standard ones run long.
+const SHORT: Record<string, Record<string, string>> = {
+  en: { HK: "Hong Kong", MO: "Macau", KR: "Korea", US: "United States", GB: "United Kingdom", RU: "Russia", AE: "UAE", TW: "Taiwan" },
+  zh: { HK: "香港", MO: "澳门", TW: "台湾", AE: "阿联酋" },
+}
 
 export function regionName(cc: string): string {
-  if (SHORT[cc]) return SHORT[cc]
-  try { return names?.of(cc) ?? cc } catch { return cc }
+  const l = lang()
+  if (SHORT[l][cc]) return SHORT[l][cc]
+  try { return namer(l === "zh" ? "zh-Hans" : "en")?.of(cc) ?? cc } catch { return cc }
 }
 
 /** [latitude, longitude] */
