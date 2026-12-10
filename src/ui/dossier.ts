@@ -2,11 +2,11 @@
 // phone) with its rates now, its load, its history and its facts. It lives at
 // /node/{id}, so a refresh or a shared link opens the same node.
 import { $, $$, esc, html, setBar, sizeCanvas, still } from "../lib/dom.ts"
-import { api } from "../lib/api.ts"
+import { cached, history as readHistory } from "../lib/history.ts"
 import { ago, bytes, pad, pct, price, rate, rateH, uptime, windows } from "../lib/format.ts"
 import { regionName } from "../lib/geo.ts"
 import { concern, level, stateWord } from "../lib/nodes.ts"
-import { S, hubNow } from "../state.ts"
+import { S } from "../state.ts"
 import type { History, Node } from "../types.ts"
 import { plot } from "./chart.ts"
 
@@ -167,18 +167,59 @@ function drawSpark(n: Node) {
   }
 }
 
-async function loadHistory() {
+// One resolution for every node and window, so a read made ahead of a click
+// (on hover, or for the neighbours) is the very one the panel asks for. About
+// the charts' width; the hub sends fewer where the window holds fewer.
+const POINTS = 420
+
+/** The time the answer describes up to, on the hub's clock. */
+const ending = (at: number) => at / 1000 + S.skew
+
+function showLoading(on: boolean, text = "Reading") {
+  for (const box of $$(".chart", dos)) {
+    box.classList.toggle("loading", on)
+    if (on) (box.querySelector(".chart-h span") as HTMLElement).textContent = text
+  }
+}
+
+/**
+ * Draws what is kept for this node and window at once, if anything, and asks
+ * for a fresh one when it is older than a minute (or always, for `fresh`).
+ * The charts show they are reading only when there is nothing to show yet.
+ */
+async function loadHistory(fresh = false) {
   const id = D.id, hours = D.hours
   if (id == null) return
-  const w = Math.round(dos.clientWidth - 52) || 400
-  try {
-    const d = await api<History>(`/nodes/${id}/metrics?hours=${hours}&points=${Math.max(60, w)}`)
-    if (D.id !== id || D.hours !== hours) return
-    D.hist = { ...d, hours, at: hubNow() }
+  const kept = cached(id, hours, POINTS)
+  if (kept) {
+    D.hist = { ...kept.data, hours, at: ending(kept.at) }
     drawHistory()
-  } catch (e) {
-    for (const box of $$(".chart", dos)) (box.querySelector(".chart-h span") as HTMLElement).textContent = (e as Error).message
   }
+  if (kept && !fresh && Date.now() - kept.at < 60_000) return void neighbours()
+  if (!kept) showLoading(true)
+  try {
+    const got = await readHistory(id, hours, POINTS, { high: true, fresh })
+    if (D.id !== id || D.hours !== hours) return
+    D.hist = { ...got.data, hours, at: ending(got.at) }
+    showLoading(false)
+    drawHistory()
+    neighbours()
+  } catch (e) {
+    if (D.id !== id || D.hours !== hours || kept) return
+    showLoading(true, (e as Error).message)
+    for (const box of $$(".chart", dos)) box.classList.remove("loading")
+  }
+}
+
+/** Reads a node's history ahead of its opening, at the lowest priority. */
+export function prefetchNode(id: number) {
+  if (S.byId.has(id)) readHistory(id, D.hours, POINTS).catch(() => {})
+}
+// The nodes before and after the open one, for the arrows.
+function neighbours() {
+  const i = S.nodes.findIndex((n) => n.id === D.id)
+  if (i < 0 || S.nodes.length < 2) return
+  for (const j of [i + 1, i - 1]) prefetchNode(S.nodes[(j + S.nodes.length) % S.nodes.length].id)
 }
 
 export function drawHistory() {
@@ -255,5 +296,20 @@ export function initDossier(title: () => string) {
     if (e.key === "ArrowLeft") step(-1)
     if (e.key === "ArrowRight") step(1)
   })
-  setInterval(() => { if (D.id != null && !document.hidden) loadHistory() }, 60_000)
+  setInterval(() => { if (D.id != null && !document.hidden) loadHistory(true) }, 60_000)
+  // Intent to open: a pointer resting on a node for a moment, a press, or focus.
+  // The read starts then rather than on the click.
+  const target = (e: Event) => (e.target as Element).closest<HTMLElement>(".rows-body .row, .rec-row, .trail li, .pick button, .pin[data-id]")
+  let dwell = 0
+  document.addEventListener("pointerover", (e) => {
+    const t = target(e)
+    clearTimeout(dwell)
+    if (t?.dataset.id) dwell = window.setTimeout(() => prefetchNode(Number(t.dataset.id)), 120)
+  })
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, (e) => {
+      const t = target(e)
+      if (t?.dataset.id) prefetchNode(Number(t.dataset.id))
+    })
+  }
 }

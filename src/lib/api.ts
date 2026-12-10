@@ -31,9 +31,9 @@ export async function api<T>(path: string): Promise<T> {
       const res = await fetch(`/api${path}`, { signal: AbortSignal.timeout(TIMEOUT) })
       if (!res.ok) throw await failure(res)
       // A 200 carrying HTML is a proxy's page, not the hub's JSON.
-      return await res.json().catch((e) => {
+      return (await res.json().catch((e) => {
         throw e instanceof SyntaxError ? new ApiError(res.status, "The hub answered with something other than status data") : e
-      })
+      })) as T
     } catch (e) {
       if (e instanceof ApiError) throw e
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")

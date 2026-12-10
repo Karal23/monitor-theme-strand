@@ -32,7 +32,9 @@ export function renderTitle() {
   if (warn) parts.push(link("attention", "warn", `${warn} need${warn > 1 ? "" : "s"} attention`))
   const sentence = S.error && !ns.length
     ? S.error === "private" ? 'This status page is private <i class="sep">·</i> <a href="/admin">Sign in</a>' : "Waiting for the hub"
-    : !ns.length ? (S.ready ? "No nodes yet" : "") : parts.length ? parts.join(' <i class="sep">·</i> ') : `All ${ns.length} nodes connected`
+    : !ns.length ? (S.ready ? "No nodes yet" : "") : parts.length
+      ? parts.map((p, i) => (i < parts.length - 1 ? `<span class="vp">${p} <i class="sep">·</i></span>` : p)).join(" ")
+      : `All ${ns.length} nodes connected`
   html(K("verdict"), sentence)
   // Nothing to show (the page is private, the hub is unreachable): the title alone.
   document.body.toggleAttribute("data-empty", (S.ready || !!S.error) && !ns.length)

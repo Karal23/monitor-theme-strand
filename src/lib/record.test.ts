@@ -1,5 +1,5 @@
 import type { History } from "../types.ts"
-import { digest, median } from "./record.ts"
+import { digest, group, median } from "./record.ts"
 import { done, eq } from "./test.ts"
 
 const H = 3600
@@ -113,6 +113,72 @@ eq(digest(hist(H, []), 3, now).up, null, "never reported")
   ], { 2: 50 }), 2, now)
   eq(d.ping, { 1: 50, 2: 80 }, "mean per probe, unanswered skipped")
   eq(d.loss, { 2: 50 }, "window loss as the hub gives it")
+}
+
+// One-minute buckets (a one-hour window): a node dark for the last half hour is dark there.
+{
+  const step = 60
+  const t0 = now - H
+  const rows = []
+  for (let ts = t0; ts < now - 30 * 60; ts += step) rows.push(row(ts, 1))
+  const d = digest(hist(step, rows), 1, now, now - 30 * 60)
+  eq(d.ticks.slice(0, 30).every((k) => k.level === "good"), true, "reporting minutes are good")
+  eq(d.ticks.slice(30, 59).every((k) => k.level === "crit"), true, "a whole missing minute is an outage")
+  eq(d.outs.length, 1, "one outage")
+}
+
+// Two minutes on record, then dark: its pace is a report a minute, not one in five.
+{
+  const step = 60
+  const t0 = now - H
+  const d = digest(hist(step, [row(t0 + 10 * 60, 1), row(t0 + 11 * 60, 1)]), 1, now, t0 + 11 * 60)
+  eq(d.ticks.length, 60, "not grouped as if it reported slowly")
+  eq(Math.round((d.up ?? 0) * 100), 4, "present two minutes of fifty")
+}
+
+// The minute still running may not be written yet: it is not counted missing.
+{
+  const step = 60
+  const t = now + 30 // half a minute into the hour
+  const rows = []
+  for (let ts = now - H; ts < now; ts += step) rows.push(row(ts, 1)) // nothing yet for the running minute
+  const d = digest(hist(step, rows), 1, t)
+  eq(d.ticks[d.ticks.length - 1].level, "good", "the running minute is not an outage")
+  eq(d.up, 1, "and not held against it")
+}
+
+// An agent reporting every five minutes, in one-minute buckets: judged over its own pace.
+{
+  const step = 60
+  const t0 = now - H
+  const rows = []
+  for (let ts = t0; ts < now; ts += 300) rows.push(row(ts, 1))
+  const d = digest(hist(step, rows), 1, now)
+  eq(d.ticks.every((k) => k.level === "good"), true, "every five-minute stretch is present")
+  eq(d.ticks.length, 12, "marked in stretches of its interval")
+  eq(d.up, 1, "fully present")
+}
+
+// When a node began: from its first bucket's minutes, or the window's start if it was there already.
+{
+  const step = H
+  const t0 = Math.floor((now - 6 * H) / step) * step
+  eq(digest(hist(step, [row(t0 + 4 * H, 20), row(t0 + 5 * H, 60)]), 6, now).first, t0 + 5 * H - 20 * 60, "started 20 minutes before its first bucket ended")
+  eq(digest(hist(step, [row(t0, 60), row(t0 + H, 60)]), 6, now).first, t0, "reporting since before the window")
+  eq(digest(hist(step, []), 6, now, now - 10 * H).first, t0, "dark since before the window: older than it")
+  eq(digest(hist(step, []), 6, now).first, null, "never reported")
+  const live = now + 10 * 60 // ten minutes into the hour, reporting for the last seven
+  eq(digest(hist(step, [row(now, 7)]), 3, live).first, live - 7 * 60, "started inside the bucket still in progress")
+}
+
+// Merged marks keep the worst state and add up their minutes.
+{
+  const k = (level: "none" | "good" | "warn" | "crit", miss = 0) => ({ ts: 0, step: 60, expect: level === "none" ? 0 : 60, miss, level })
+  const g = group([k("none"), k("good"), k("good"), k("crit", 50), k("good"), k("good")], 3)
+  eq(g.map((m) => m.level), ["good", "crit", "good"], "the worst state in each mark")
+  eq(g[1].miss, 50, "its minutes")
+  eq(g[0].expect, 60, "never-seen ticks add nothing")
+  eq(group([k("good")], 5).length, 1, "never more marks than ticks")
 }
 
 eq(median([3, null, 1, 2, undefined]), 2, "median skips the missing")

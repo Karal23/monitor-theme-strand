@@ -90,6 +90,7 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .rule { display: block; width: 160px; height: 1px; margin: 34px auto 30px; background: linear-gradient(90deg, transparent, var(--blue-lit), transparent); box-shadow: var(--glow); }
 .verdict { max-width: 900px; padding-left: .3em; font: 300 clamp(14px, 1.7vw, 21px)/1.5 var(--font); letter-spacing: .3em; text-transform: uppercase; color: #f1f5fb; text-wrap: balance; }
 .verdict .sep { margin: 0 .2em 0 0; font-style: normal; opacity: .55; }
+.verdict .vp { white-space: nowrap; } /* a separator stays with the phrase before it, never opening a line */
 .vlink { position: relative; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; white-space: nowrap; cursor: pointer; }
 .vlink::after { content: ""; position: absolute; left: 0; right: .3em; bottom: -4px; height: 1px; background: currentColor; opacity: .7; transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
 .vlink:is(:hover, :focus-visible)::after { transform: scaleX(1); }
@@ -111,7 +112,24 @@ h1, h2, h3, h4, p, dl, dd { margin: 0; }
 .begin:hover { color: var(--blue-lit); }
 
 /* ------------------------------------------------------------ I. 地图 */
-.map-scroll { position: relative; }
+/* labels shown only when pointed at still take room: kept from widening the page on a phone */
+#network { overflow-x: clip; }
+.map-frame, .map-scroll { position: relative; }
+/* on a phone the map is as tall as the screen allows; a fleet too wide for it slides sideways,
+   with the regions out of view named at the edges */
+.map-scroll { scrollbar-width: none; }
+.map-scroll::-webkit-scrollbar { display: none; }
+.map-frame.panning .map-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+.map-frame.panning::before, .map-frame.panning::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 3; width: 36px; pointer-events: none; }
+.map-frame.panning::before { left: 0; background: linear-gradient(90deg, rgba(5, 9, 15, .85), rgba(5, 9, 15, 0)); }
+.map-frame.panning::after { right: 0; background: linear-gradient(270deg, rgba(5, 9, 15, .85), rgba(5, 9, 15, 0)); }
+.pan { position: absolute; top: 6px; z-index: 4; display: flex; align-items: center; gap: 8px; max-width: 46%; padding: 12px 6px; border: 0; background: none; cursor: pointer; color: var(--ink-2); font: 500 8.5px/1.2 var(--font); letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 0 8px rgba(2, 6, 14, .95), 0 0 2px rgba(2, 6, 14, .95); }
+.pan span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pan-l { left: 0; }
+.pan-r { right: 0; }
+.pan i { flex: none; width: 7px; height: 7px; border-left: 1px solid var(--blue-lit); border-bottom: 1px solid var(--blue-lit); transform: rotate(45deg); }
+.pan-r i { transform: rotate(-135deg); }
+.pan:is(:hover, :focus-visible) { color: var(--blue-lit); outline: none; }
 .map { position: relative; width: 100%; aspect-ratio: 360 / 134; }
 .map canvas, .map .strands { position: absolute; inset: 0; width: 100%; height: 100%; }
 .strands { overflow: visible; pointer-events: none; }
@@ -194,63 +212,86 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
 .tabs button[aria-selected="true"]::after { transform: scaleX(1); }
 .tabs sup { margin-left: .5em; font-size: 9px; letter-spacing: .08em; color: var(--blue-lit); vertical-align: baseline; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
-.card {
-  position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0;
-  padding: 20px 20px 16px;
-  border: 1px solid rgba(150, 185, 240, .15); border-radius: 2px;
-  /* 不用 backdrop-filter：背后是每帧都在动的雨，几十张卡片每帧都要重新模糊 */
-  background: linear-gradient(rgba(13, 22, 39, .82), rgba(6, 11, 20, .88));
-  cursor: pointer;
-  transition: border-color .3s, box-shadow .3s, transform .3s;
-  animation: fade-in .5s ease-out both;
+/* a row per node: name and what it is, the rates, the load, the month's traffic, the plan.
+   Narrower screens fold the plan, then the expiry, then the disk into the line under the name. */
+.rows { --cols: minmax(200px, 1.8fr) 92px 92px repeat(3, minmax(64px, 1fr)) minmax(92px, 1.15fr) 92px 112px; }
+.rows.no-price { --cols: minmax(200px, 1.8fr) 92px 92px repeat(3, minmax(64px, 1fr)) minmax(92px, 1.15fr) 92px; }
+.rows.no-price .c-price, .r-meta :is(.m-exp, .m-price) { display: none; }
+.rows-head, .row { display: grid; grid-template-columns: var(--cols); gap: 18px; align-items: center; }
+.rows-head { padding: 0 18px 11px; border-bottom: 1px solid rgba(220, 230, 245, .14); font: 500 8.5px/1.2 var(--font); letter-spacing: .28em; text-transform: uppercase; color: var(--ink-4); }
+.rows-head > .c { text-align: right; }
+.row {
+  position: relative; padding: 14px 18px; border-bottom: 1px solid rgba(220, 230, 245, .07);
+  background: linear-gradient(90deg, rgba(10, 18, 32, .6), rgba(6, 11, 20, .32));
+  cursor: pointer; transition: background .3s; animation: fade-in .4s ease-out both;
 }
-.card::before { content: ""; position: absolute; left: -1px; top: -1px; right: 30%; height: 1px; background: linear-gradient(90deg, var(--blue-lit), transparent); box-shadow: var(--glow); }
-.card[data-level="warn"]::before { background: linear-gradient(90deg, var(--warn), transparent); box-shadow: none; }
-.card[data-level="crit"]::before { background: linear-gradient(90deg, var(--crit-deep), transparent); box-shadow: none; }
-.card[data-level="idle"]::before { background: linear-gradient(90deg, var(--ink-4), transparent); box-shadow: none; }
-.card:hover, .card:focus-visible { border-color: rgba(120, 170, 255, .45); box-shadow: 0 0 26px -6px rgba(58, 116, 220, .45); outline: none; }
-.card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.card-top small { color: var(--ink-3); white-space: nowrap; }
-.card-top .state { margin-left: auto; color: var(--ink-2); }
-.card[data-level="crit"] .state { color: var(--crit); }
-.card[data-level="warn"] .state { color: var(--warn); }
-.card h3 { font: 300 17px/1.3 var(--font); letter-spacing: .14em; text-transform: uppercase; color: #f4f7fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rates { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.rates > span { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.rates small { color: var(--ink-4); font-size: 8.5px; }
-.rates b { font: 200 24px/1 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #f7f9fd; }
-.rates b em { margin-left: .25em; font: 400 9px/1 var(--font); font-style: normal; letter-spacing: .14em; color: var(--ink-3); }
-.holds { display: flex; flex-direction: column; gap: 10px; }
-.hold { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.hold small { color: var(--ink-3); font-size: 8.5px; }
-.hold b { min-width: 3.6em; font: 300 12px/1 var(--font); letter-spacing: .04em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: #eef3fb; }
+/* a line of light down the left edge: always for what needs a look, on hover for the rest */
+.row::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--blue-lit); box-shadow: var(--glow); opacity: 0; transition: opacity .3s; }
+.row[data-level="warn"]::before { opacity: 1; background: var(--warn); box-shadow: none; }
+.row[data-level="crit"]::before { opacity: 1; background: var(--crit-deep); box-shadow: none; }
+.row:is(:hover, :focus-visible) { background: linear-gradient(90deg, rgba(58, 116, 220, .17), rgba(6, 11, 20, .32) 70%); outline: none; }
+.row:is(:hover, :focus-visible)::before { opacity: 1; }
+.r-name { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.r-name > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.r-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 300 14px/1.25 var(--font); letter-spacing: .12em; text-transform: uppercase; color: #f4f7fc; transition: color .3s; }
+.row:hover .r-name b { color: var(--blue-lit); }
+.r-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; white-space: nowrap; /* wraps between items, never inside one */ font: 500 8.5px/1.3 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-3); }
+.r-meta [data-level="warn"] { color: var(--warn); }
+.r-meta [data-level="crit"] { color: var(--crit); }
+.r-meta .m-price { letter-spacing: .06em; text-transform: none; }
+.r-num { text-align: right; font: 200 18px/1 var(--font); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #f7f9fd; }
+.r-num em { margin-left: .2em; font: 400 8.5px/1 var(--font); font-style: normal; letter-spacing: .12em; color: var(--ink-3); }
+.r-meter { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.r-meter b { text-align: right; font: 300 12.5px/1 var(--font); letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #eef3fb; }
+.r-meter b i { display: none; font-style: normal; }
+.r-text { text-align: right; font: 400 10.5px/1.3 var(--font); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: var(--ink-2); }
+.r-text.warn { color: var(--warn); }
+.r-text.crit { color: var(--crit); }
+.row .c-price { letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
+/* gone, or not yet there: a sentence where the figures were */
+.r-gone { display: none; grid-column: 2 / -1; align-items: center; gap: 12px; font: 300 13px/1.4 var(--font); letter-spacing: .05em; color: var(--ink-3); }
+.r-gone .tar { width: 16px; height: 16px; }
+.row[data-gone] > .c { display: none; }
+.row[data-gone] > .r-gone { display: flex; }
+.row[data-gone][data-level="crit"] .r-gone span { color: var(--ink-2); }
+
+/* a meter: a hairline track, filled in blue light; amber past 75%, rust past 90% */
 .bar { position: relative; display: block; height: 2px; background: rgba(150, 185, 240, .14); }
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--blue-deep), var(--blue-lit)); box-shadow: var(--glow); transition: width 1s cubic-bezier(.16, 1, .3, 1); }
 .bar i[data-level="warn"] { background: var(--warn); box-shadow: none; }
 .bar i[data-level="crit"] { background: var(--crit-deep); box-shadow: none; }
-.card-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-top: 12px; border-top: 1px solid rgba(150, 185, 240, .1); font: 400 10px/1.3 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-.card-foot span:last-child { margin-left: auto; }
-.card-foot .warn { color: var(--warn); }
-.card-foot .crit { color: var(--crit); }
-/* 掉线的节点：只剩轮廓 */
-.card[data-level="crit"] :is(.rates, .holds) { opacity: .35; filter: grayscale(1); }
-.card .gone { display: flex; align-items: center; gap: 14px; padding: 10px 0 4px; font: 300 13px/1.4 var(--font); letter-spacing: .06em; color: var(--ink-2); }
+
+/* the rest of the list, a page at a time */
+.more { display: flex; justify-content: center; margin-top: 30px; }
+.more-btn { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 14px; border: 0; background: none; color: rgba(240, 245, 252, .88); cursor: pointer; font: 500 9.5px/1 var(--font); letter-spacing: .32em; text-transform: uppercase; transition: color .3s; }
+.more-btn small { font-size: 8.5px; letter-spacing: .2em; color: var(--ink-3); }
+.more-btn i { position: relative; width: 1px; height: 34px; overflow: hidden; background: rgba(220, 230, 245, .22); }
+.more-btn i::after { content: ""; position: absolute; left: 0; top: -40%; width: 1px; height: 40%; background: var(--blue-lit); box-shadow: var(--glow); animation: drop 2.4s cubic-bezier(.6, 0, .4, 1) infinite; }
+.more-btn:is(:hover, :focus-visible) { color: var(--blue-lit); outline: none; }
 .tar { width: 26px; height: 26px; flex: none; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #262626 0 2px, #040404 3px 58%, rgba(4, 4, 4, 0) 70%); box-shadow: 0 0 0 1px rgba(208, 87, 76, .7); }
 
 /* ------------------------------------------------------------ III. 记录 */
-.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); row-gap: 28px; }
+.readouts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); row-gap: 28px; }
 .readouts > div { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; padding: 0 30px; border-left: 1px solid rgba(220, 230, 245, .18); }
 .readouts > div:first-child { padding-left: 0; border-left: 0; }
 .readouts dt { color: var(--ink-3); }
 .readouts dd { margin-top: 12px; font: 200 clamp(24px, 3.4vw, 40px)/1 var(--font); letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #f1f5fb; }
 
-.log { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 9fr); gap: 64px; align-items: start; margin-top: 64px; }
+/* each probe's median, in small type under the latency figure: as many as there are, without a second row of figures */
+.readouts > div { justify-content: flex-start; }
+.rec-probes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; white-space: normal; font: 400 10px/1.4 var(--font); letter-spacing: .06em; color: var(--ink-3); }
+.rec-probes b { font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* the table takes the full width; the log follows it, or stands beside it on a wide screen */
+.log { display: grid; grid-template-columns: minmax(0, 1fr); gap: 60px; align-items: start; margin-top: 64px; }
+.trail-wrap { max-width: 680px; }
+@media (min-width: 1600px) {
+  .log { grid-template-columns: minmax(0, 1fr) 330px; gap: 64px; }
+  .trail-wrap { position: sticky; top: 90px; }
+}
 .rec-h { position: relative; margin-bottom: 18px; padding-left: 16px; color: var(--ink-3); }
 .rec-h::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 1px; background: var(--blue-lit); box-shadow: var(--glow); }
 
 /* 事件记录：一条竖线串起来的时刻 */
-.trail-wrap { position: sticky; top: 90px; }
 .trail { position: relative; margin: 0; padding: 0; list-style: none; }
 .trail::before { content: ""; position: absolute; left: 77px; top: 10px; bottom: 10px; width: 1px; background: linear-gradient(rgba(220, 230, 245, .3), rgba(220, 230, 245, .04)); }
 .trail li { display: grid; grid-template-columns: 64px 28px minmax(0, 1fr); align-items: center; padding: 11px 0; cursor: pointer; }
@@ -276,7 +317,8 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
 .rec-head { padding-bottom: 10px; border-bottom: 1px solid rgba(220, 230, 245, .14); font: 500 8.5px/1.2 var(--font); letter-spacing: .28em; text-transform: uppercase; color: var(--ink-4); }
 .rec-head > :nth-child(3) { text-align: right; }
 .rec-span { display: flex; justify-content: space-between; gap: 10px; }
-.lats { display: grid; grid-template-columns: repeat(var(--np, 1), minmax(0, 1fr)); text-align: right; }
+.lats { display: grid; grid-template-columns: repeat(var(--np, 1), minmax(0, 1fr)); gap: 0 8px; text-align: right; }
+.rec-head .lats span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-rows { transition: opacity .3s; }
 .rec-rows.loading { opacity: .4; }
 .rec-row { padding: 12px 0; border-bottom: 1px solid rgba(220, 230, 245, .06); cursor: pointer; transition: background .3s; }
@@ -389,7 +431,11 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
 .chart-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .chart-h small { color: var(--ink-3); font-size: 8.5px; }
 .chart-h span { font: 400 10px/1.2 var(--font); letter-spacing: .06em; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
-.chart canvas { display: block; width: 100%; height: 92px; }
+.chart canvas { display: block; width: 100%; height: 92px; transition: opacity .4s; }
+/* reading: a line of light runs along the baseline until the history arrives */
+.chart.loading canvas { opacity: .2; }
+.chart.loading::after { content: ""; position: absolute; left: 0; right: 40px; bottom: 16px; height: 1px; background: linear-gradient(90deg, transparent, var(--blue-lit), transparent) no-repeat; background-size: 35% 100%; animation: scan 1.3s linear infinite; }
+@keyframes scan { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font: 400 10px/1.3 var(--font); letter-spacing: .06em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .legend i { display: inline-block; width: 10px; height: 2px; margin-right: 7px; vertical-align: middle; }
 .legend .loss { color: var(--warn); }
@@ -400,14 +446,45 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
 .d-end { height: 26px; }
 
 /* ------------------------------------------------------------ 窄屏 */
+@media (max-width: 1180px) {
+  .rows, .rows.no-price { --cols: minmax(190px, 1.8fr) 88px 88px repeat(3, minmax(60px, 1fr)) minmax(88px, 1.1fr) 88px; }
+  .rows .c-price { display: none; }
+  .rows:not(.no-price) .r-meta .m-price { display: inline; }
+}
+@media (max-width: 980px) {
+  .rows, .rows.no-price { --cols: minmax(180px, 1.8fr) 86px 86px repeat(3, minmax(58px, 1fr)) minmax(84px, 1.1fr); }
+  .rows .c-exp { display: none; }
+  .r-meta .m-exp { display: inline; }
+}
+@media (max-width: 860px) {
+  .rows, .rows.no-price { --cols: minmax(170px, 1.8fr) 84px 84px repeat(2, minmax(56px, 1fr)) minmax(80px, 1.1fr); }
+  .rows .c-disk { display: none; }
+}
 @media (max-width: 1000px) {
   .figs { grid-template-columns: repeat(2, minmax(0, auto)); row-gap: 30px; }
   .figs > div:nth-child(3) { border-left: 0; }
-  .log { grid-template-columns: minmax(0, 1fr); gap: 50px; }
-  .trail-wrap { position: static; }
   .pin .lbl span { display: none; }
 }
 @media (max-width: 720px) {
+  /* a node in two lines: its name and rates, then its four meters, labelled */
+  .rows-head { display: none; }
+  .row, .rows.no-price .row { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "name name up dn" "cpu mem disk tr"; gap: 14px 14px; padding: 14px 12px 16px; }
+  .rows .row:not([data-gone]) .c-disk { display: flex; }
+  .r-name { grid-area: name; }
+  .c-up { grid-area: up; }
+  .c-dn { grid-area: dn; }
+  .c-cpu { grid-area: cpu; }
+  .c-mem { grid-area: mem; }
+  .rows .c-disk { grid-area: disk; }
+  .c-tr { grid-area: tr; }
+  .row > .c-exp, .row > .c-price { display: none; }
+  .r-num { font-size: 15px; }
+  .r-meter b { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+  .r-meter b i { display: inline; font: 500 8px/1.4 var(--font); letter-spacing: .18em; color: var(--ink-4); }
+  .r-gone { grid-column: 1 / -1; grid-row: 2; }
+  .r-meta .m-exp { display: inline; }
+  .r-meta .m-exp:not([data-level="warn"], [data-level="crit"]) { display: none; } /* only when it needs a look: the line is short */
+  .rows:not(.no-price) .r-meta .m-price { display: none; }
   .hud { padding: 0 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
   .where, .clock, .live span { display: none; }
   .hud-r { gap: 18px; }
@@ -420,15 +497,13 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
   .ch-h { gap: 18px; margin-bottom: 36px; }
   .num { font-size: 56px; }
   .ch-h h2 { font-size: 20px; letter-spacing: .3em; }
-  .map-scroll { margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
-  .map-scroll::-webkit-scrollbar { display: none; }
-  .map { width: 780px; }
   .finds { margin-left: 0; width: 100%; justify-content: space-between; }
   .finds { padding-bottom: 0; }
   .find { flex: 1; min-width: 120px; height: 40px; border-bottom-color: transparent; }
-  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .readouts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .readouts > div { padding: 0 16px; }
   .readouts > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .readouts > div:nth-child(3) { grid-column: 1 / -1; }
   .rec-head { display: none; }
   .rec-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name up" "marks marks" "lats lats"; row-gap: 12px; padding: 14px 0; }
   .rec-name { grid-area: name; }
@@ -447,7 +522,7 @@ body[data-empty] :is(.figs, .begin, .ch:not(.title), .chap-nav) { display: none;
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .pin, .pin .ring, .begin i::after, .pulse, .live i::after, .world .fog, .card { animation: none; }
+  .pin, .pin .ring, .begin i::after, .more-btn i::after, .chart.loading::after, .pulse, .live i::after, .world .fog, .row { animation: none; }
   .world .land { transition: none; }
   .dossier.in, .dossier.out, .dossier.swap > * { animation: none; }
 }

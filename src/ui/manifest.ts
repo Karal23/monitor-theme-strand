@@ -1,16 +1,17 @@
-// II. The manifest: a card per node, filtered by group, by state and by search.
-// Cards are built once and updated in place, so meters ease between values and
-// focus survives each push.
+// II. The manifest: a row per node, filtered by group, by state and by search,
+// a screenful at a time. Rows are built once and updated in place, so meters
+// ease between values and focus survives each push.
 import { $, K, esc, html, setBar, still } from "../lib/dom.ts"
 import { ago, bytes, pct, price, rate, rateH, uptime } from "../lib/format.ts"
 import { regionName } from "../lib/geo.ts"
-import { groupsOf, level, stateWord, type Level } from "../lib/nodes.ts"
+import { concern, groupsOf, level, type Level } from "../lib/nodes.ts"
 import { S } from "../state.ts"
 import type { Node } from "../types.ts"
 import { openNode } from "./dossier.ts"
 
-const cardsEl = $(".cards"), tabsEl = $(".tabs"), statusEl = $(".status"), findEl = $<HTMLInputElement>(".find")
-const cardEls = new Map<number, HTMLElement>()
+const listEl = $(".rows"), bodyEl = $(".rows-body"), tabsEl = $(".tabs"), statusEl = $(".status"), findEl = $<HTMLInputElement>(".find")
+const moreEl = $(".more"), moreBtn = $(".more-btn")
+const rowEls = new Map<number, HTMLElement>()
 
 // The group shown: every node, the ungrouped, or one group by name. Kept apart
 // from the names themselves, which may be anything, "All" included.
@@ -18,6 +19,8 @@ type Tab = { kind: "all" } | { kind: "none" } | { kind: "group"; name: string }
 let tab: Tab = { kind: "all" }
 let status: "" | "attention" | "offline" | "idle" = ""
 let query = ""
+/** Rows shown past the first screenful, after "View more". */
+let extra = 0
 const WANT: Record<string, Level> = { attention: "warn", offline: "crit", idle: "idle" }
 
 const inTab = (n: Node, t: Tab = tab) => t.kind === "all" || (t.kind === "none" ? !n.group : n.group === t.name)
@@ -28,32 +31,59 @@ function matches(n: Node) {
   return `${n.name} ${n.country} ${n.country && regionName(n.country)} ${n.group} ${n.public_remark}`.toLowerCase().includes(query)
 }
 
-const CARD = `
-  <div class="card-top"><i class="dia" data-f="dia"></i><small data-f="where"></small><small class="state" data-f="state"></small></div>
-  <h3 data-f="name"></h3>
-  <div class="rates" data-f="body"><span><small>Upload</small><b data-f="up"></b></span><span><small>Download</small><b data-f="dn"></b></span></div>
-  <div class="holds" data-f="holds">
-    <div class="hold"><small>CPU</small><span class="bar"><i data-f="cpu-bar"></i></span><b data-f="cpu"></b></div>
-    <div class="hold"><small>Memory</small><span class="bar"><i data-f="mem-bar"></i></span><b data-f="mem"></b></div>
-    <div class="hold"><small>Disk</small><span class="bar"><i data-f="disk-bar"></i></span><b data-f="disk"></b></div>
-    <div class="hold"><small>Traffic</small><span class="bar"><i data-f="tr-bar"></i></span><b data-f="tr"></b></div>
-  </div>
-  <div class="gone" data-f="gone"><i class="tar" data-f="mark"></i><span data-f="gone-t"></span></div>
-  <div class="card-foot" data-f="foot"></div>`
+/**
+ * The first page: as many rows as fill what is left of a screen under the
+ * chapter's heading and toolbar, never fewer than five. A row is about 62 px,
+ * two lines on a phone about 104.
+ */
+const pageSize = () => Math.max(5, Math.floor((innerHeight - 330) / (innerWidth <= 720 ? 104 : 62)))
 
-function fillCard(el: HTMLElement, n: Node) {
+const ROW = `
+  <div class="r-name"><i class="dia" data-f="dia"></i><div><b data-f="name"></b><span class="r-meta" data-f="meta"></span></div></div>
+  <div class="c r-num c-up" data-f="up"></div>
+  <div class="c r-num c-dn" data-f="dn"></div>
+  <div class="c r-meter c-cpu"><b><i>CPU</i><span data-f="cpu"></span></b><span class="bar"><i data-f="cpu-bar"></i></span></div>
+  <div class="c r-meter c-mem"><b><i>MEM</i><span data-f="mem"></span></b><span class="bar"><i data-f="mem-bar"></i></span></div>
+  <div class="c r-meter c-disk"><b><i>DISK</i><span data-f="disk"></span></b><span class="bar"><i data-f="disk-bar"></i></span></div>
+  <div class="c r-meter c-tr" data-f="tr-cell"><b><i>MONTH</i><span data-f="tr"></span></b><span class="bar" data-f="tr-track"><i data-f="tr-bar"></i></span></div>
+  <div class="c r-text c-exp" data-f="exp"></div>
+  <div class="c r-text c-price" data-f="price"></div>
+  <div class="r-gone"><i data-f="mark"></i><span data-f="gone"></span></div>`
+
+function expiry(n: Node): [string, string] | null {
+  const d = n.expires_in
+  if (d == null) return null
+  if (d < 0) return ["crit", `Expired ${-d}d`]
+  if (d === 0) return ["warn", "Expires today"]
+  return [d <= 7 ? "warn" : "", d > 365 ? `${(d / 365).toFixed(1)}y left` : `${d}d left`]
+}
+
+function fillRow(el: HTMLElement, n: Node) {
   const f = (k: string) => el.querySelector(`[data-f="${k}"]`) as HTMLElement
   const lv = level(n), m = n.metrics
   el.dataset.level = lv
   f("dia").dataset.level = lv
-  f("where").textContent = [n.country, n.group, n.public === false ? "Private" : ""].filter(Boolean).join(" · ")
-  f("state").textContent = stateWord(n)
   if (f("name").textContent !== n.name) {
     f("name").textContent = n.name
     f("name").title = n.name
   }
-  f("body").hidden = f("holds").hidden = !m
-  f("gone").hidden = !!m
+  const ex = expiry(n)
+  const plan = S.config.show_price ? price(n.price, n.currency, n.billing_cycle) : ""
+  // The line under the name: where, which group, and how it is -- the reason
+  // when it needs a look; then what narrower screens fold out of their columns.
+  const state = !n.online ? (n.last_seen_ago != null ? `Offline · ${ago(n.last_seen_ago)}` : "Not connected")
+    : !m ? "Awaiting" : concern(n) ?? `Up ${uptime(m.uptime)}`
+  html(f("meta"), [
+    n.country && `<span>${esc(n.country)}</span>`,
+    n.group && `<span>${esc(n.group)}</span>`,
+    n.public === false && "<span>Private</span>",
+    `<span data-level="${lv === "ok" ? "" : lv}">${esc(state)}</span>`,
+    // not twice: an expiry already the state, or already in an offline node's sentence
+    m && ex && !state.startsWith("Expire") && `<span class="m-exp" data-level="${ex[0]}">${ex[1]}</span>`,
+    plan && `<span class="m-price">${esc(plan)}</span>`,
+  ].filter(Boolean).join(""))
+
+  el.toggleAttribute("data-gone", !m)
   if (m) {
     html(f("up"), rateH(m.net_tx))
     html(f("dn"), rateH(m.net_rx))
@@ -64,21 +94,20 @@ function fillCard(el: HTMLElement, n: Node) {
     f("mem").textContent = `${mp.toFixed(0)}%`
     setBar(f("disk-bar"), dp)
     f("disk").textContent = `${dp.toFixed(0)}%`
-    setBar(f("tr-bar"), n.traffic_limit > 0 ? pct(n.month_used, n.traffic_limit) : 0)
+    // A node's own traffic in its provider's units; the meter only when there is a limit to measure against.
     f("tr").textContent = bytes(n.month_used, n.traffic_base)
+    f("tr-track").hidden = !(n.traffic_limit > 0)
+    if (n.traffic_limit > 0) setBar(f("tr-bar"), pct(n.month_used, n.traffic_limit))
+    f("tr-cell").title = n.traffic_limit > 0 ? `${bytes(n.month_used, n.traffic_base)} of ${bytes(n.traffic_limit, n.traffic_base)} this month` : "This month"
   } else {
     f("mark").className = lv === "idle" ? "dia" : "tar"
-    if (lv === "idle") f("mark").dataset.level = "idle"
-    f("gone-t").textContent = n.online ? "Connected, awaiting its first report" : n.last_seen_ago != null ? `Signal lost ${ago(n.last_seen_ago)} ago` : "Added, no agent has connected yet"
+    f("mark").dataset.level = lv === "idle" ? "idle" : ""
+    f("gone").textContent = (n.online ? "Connected, awaiting its first report"
+      : n.last_seen_ago != null ? `Signal lost ${ago(n.last_seen_ago)} ago` : "Added, no agent has connected yet") + (ex && ex[0] ? ` · ${ex[1]}` : "")
   }
-  const d = n.expires_in
-  const ex = d == null ? null : d < 0 ? ["crit", `Expired ${-d}d`] : d === 0 ? ["warn", "Expires today"] : d <= 7 ? ["warn", `${d}d left`] : ["", d > 365 ? `${(d / 365).toFixed(1)}y left` : `${d}d left`]
-  const p = S.config.show_price ? price(n.price, n.currency, n.billing_cycle) : ""
-  html(f("foot"), [
-    m ? `<span>Up ${uptime(m.uptime)}</span>` : "",
-    ex ? `<span class="${ex[0]}">${ex[1]}</span>` : "",
-    p ? `<span>${esc(p)}</span>` : "",
-  ].join(""))
+  f("exp").className = `c r-text c-exp ${ex?.[0] ?? ""}`
+  f("exp").textContent = ex ? ex[1] : "—"
+  f("price").textContent = plan || "—"
 }
 
 export function renderManifest() {
@@ -97,6 +126,7 @@ export function renderManifest() {
     const b = (e.target as Element).closest<HTMLElement>("button")
     if (!b) return
     tab = tabs[Number(b.dataset.i)][0]
+    extra = 0
     renderManifest()
   }
 
@@ -110,30 +140,44 @@ export function renderManifest() {
   html(statusEl, (["attention", "offline", "idle"] as const).filter((k) => count[k])
     .map((k) => `<button type="button" class="word" data-status="${k}" aria-pressed="${status === k}">${{ attention: "Attention", offline: "Offline", idle: "Awaiting" }[k]}<sup>${count[k]}</sup></button>`).join(""))
 
-  const shown = S.nodes.filter(matches)
-  $(".empty").hidden = shown.length > 0 || !S.nodes.length
-  for (const [id, el] of cardEls) {
+  listEl.classList.toggle("no-price", !S.config.show_price)
+  const matched = S.nodes.filter(matches)
+  // a few rows past a screenful are simply shown: a button for one more row is not worth a click
+  const page = matched.length <= pageSize() + Math.max(2, Math.round(pageSize() / 3)) ? matched.length : pageSize()
+  const shown = matched.slice(0, page + extra)
+  $(".empty").hidden = matched.length > 0 || !S.nodes.length
+  listEl.hidden = !matched.length
+
+  for (const [id, el] of rowEls) {
     if (!S.byId.has(id)) {
       el.remove()
-      cardEls.delete(id)
+      rowEls.delete(id)
     }
   }
   const keep = new Set(shown.map((n) => n.id))
-  for (const [id, el] of cardEls) if (!keep.has(id)) el.remove()
+  for (const [id, el] of rowEls) if (!keep.has(id)) el.remove()
   shown.forEach((n, i) => {
-    let el = cardEls.get(n.id)
+    let el = rowEls.get(n.id)
     if (!el) {
       el = document.createElement("article")
-      el.className = "card"
+      el.className = "row"
       el.tabIndex = 0
       el.dataset.id = String(n.id)
-      el.innerHTML = CARD
-      el.style.animationDelay = `${Math.min(i, 16) * 30}ms`
-      cardEls.set(n.id, el)
+      el.innerHTML = ROW
+      rowEls.set(n.id, el)
     }
-    if (cardsEl.children[i] !== el) cardsEl.insertBefore(el, cardsEl.children[i] ?? null)
-    fillCard(el, n)
+    if (bodyEl.children[i] !== el) {
+      el.style.animationDelay = `${Math.min(i % page, 12) * 25}ms`
+      bodyEl.insertBefore(el, bodyEl.children[i] ?? null)
+    }
+    fillRow(el, n)
   })
+
+  // More below: another two screenfuls each time; all shown, a way back to the first.
+  const rest = matched.length - shown.length
+  moreEl.hidden = matched.length <= page
+  html(moreBtn, rest > 0 ? `<span>View more</span><small>${rest} more</small><i></i>` : `<span>Show less</span><small>${matched.length} nodes</small>`)
+  moreBtn.dataset.rest = String(rest)
 
   // The line under the heading follows the group shown, as the figures should.
   const inGroup = S.nodes.filter((n) => inTab(n))
@@ -152,6 +196,7 @@ export function showOnly(f: string) {
   tab = { kind: "all" }
   status = f as typeof status
   query = findEl.value = ""
+  extra = 0
   renderManifest()
   $("#nodes").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" })
 }
@@ -161,21 +206,33 @@ export function initManifest() {
     const b = (e.target as Element).closest<HTMLElement>("button")
     if (!b) return
     status = status === b.dataset.status ? "" : (b.dataset.status as typeof status)
+    extra = 0
     renderManifest()
   })
   findEl.addEventListener("input", () => {
     query = findEl.value.trim().toLowerCase()
+    extra = 0
     renderManifest()
   })
-  cardsEl.addEventListener("click", (e) => {
-    const c = (e.target as Element).closest<HTMLElement>(".card")
-    if (c) openNode(Number(c.dataset.id))
+  moreBtn.addEventListener("click", () => {
+    if (Number(moreBtn.dataset.rest) > 0) {
+      extra += pageSize() * 2
+      renderManifest()
+      return
+    }
+    extra = 0
+    renderManifest()
+    $("#nodes").scrollIntoView({ behavior: still.matches ? "auto" : "smooth" })
   })
-  cardsEl.addEventListener("keydown", (e) => {
-    const c = (e.target as Element).closest<HTMLElement>(".card")
-    if (c && (e.key === "Enter" || e.key === " ")) {
+  bodyEl.addEventListener("click", (e) => {
+    const r = (e.target as Element).closest<HTMLElement>(".row")
+    if (r) openNode(Number(r.dataset.id))
+  })
+  bodyEl.addEventListener("keydown", (e) => {
+    const r = (e.target as Element).closest<HTMLElement>(".row")
+    if (r && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault()
-      openNode(Number(c.dataset.id))
+      openNode(Number(r.dataset.id))
     }
   })
   document.addEventListener("click", (e) => {
@@ -192,6 +249,7 @@ export function initManifest() {
     if (e.key === "Escape" && t === findEl && findEl.value) {
       e.stopPropagation()
       findEl.value = query = ""
+      extra = 0
       renderManifest()
     }
   }, true)

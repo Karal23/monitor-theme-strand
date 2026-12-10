@@ -38,13 +38,17 @@
       <span class="num"></span>
       <div><h2>Network</h2><p data-k="net-line"></p></div>
     </header>
-    <div class="map-scroll">
-      <div class="map">
-        <canvas></canvas>
-        <svg class="strands"></svg>
-        <div class="pins"></div>
-        <div class="pick" hidden></div>
+    <div class="map-frame">
+      <div class="map-scroll">
+        <div class="map">
+          <canvas></canvas>
+          <svg class="strands"></svg>
+          <div class="pins"></div>
+          <div class="pick" hidden></div>
+        </div>
       </div>
+      <button type="button" class="pan pan-l" hidden><i></i><span></span></button>
+      <button type="button" class="pan pan-r" hidden><span></span><i></i></button>
     </div>
     <p class="nowhere" hidden></p>
   </section>
@@ -61,8 +65,15 @@
         <input class="find" type="search" placeholder="Search" aria-label="Search nodes" autocomplete="off" spellcheck="false">
       </div>
     </div>
-    <div class="cards"></div>
+    <div class="rows">
+      <div class="rows-head" aria-hidden="true">
+        <span>Node</span><span class="c">Upload</span><span class="c">Download</span><span class="c">CPU</span><span class="c">Memory</span>
+        <span class="c c-disk">Disk</span><span class="c">Traffic</span><span class="c c-exp">Expires</span><span class="c c-price">Plan</span>
+      </div>
+      <div class="rows-body"></div>
+    </div>
     <p class="empty" hidden>No nodes match</p>
+    <div class="more" hidden><button type="button" class="more-btn"></button></div>
   </section>
 
   <section class="ch" id="record" data-label="Record">
@@ -72,15 +83,15 @@
     </header>
     <dl class="readouts" data-k="rec-figs"></dl>
     <div class="log">
-      <div class="trail-wrap">
-        <h4 class="rec-h">Log</h4>
-        <ol class="trail"></ol>
-      </div>
       <div class="rec-table">
         <div class="rec-top"><h4 class="rec-h">Presence · Signal</h4><div class="rec-ranges"></div></div>
         <div class="rec-head"></div>
         <div class="rec-rows"><p class="rec-note">Reading the record</p></div>
         <div class="rec-tip" hidden></div>
+      </div>
+      <div class="trail-wrap">
+        <h4 class="rec-h">Log</h4>
+        <ol class="trail"></ol>
       </div>
     </div>
   </section>

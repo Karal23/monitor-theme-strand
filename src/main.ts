@@ -119,6 +119,7 @@ window.addEventListener("resize", () => {
       drawMap()
       renderMap(true)
     }
+    renderManifest() // a screenful is a different number of rows
     renderRecord()
     updateDossier()
     drawHistory()

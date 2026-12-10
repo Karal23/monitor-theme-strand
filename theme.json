@@ -9,7 +9,7 @@
     { "type": "title", "label": "首屏" },
     { "key": "notice", "type": "text", "label": "公告", "default": "", "help": "显示在首屏状态那句话下面，纯文本，留空不显示" },
     {
-      "key": "weather", "type": "select", "label": "天气", "default": "auto",
+      "key": "weather", "type": "select", "label": "天气", "default": "rain",
       "options": [
         { "value": "auto", "label": "跟着节点走：全部在线是晴天，有节点掉线就下雨" },
         { "value": "rain", "label": "总是下雨" },
