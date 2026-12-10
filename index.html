@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Monitor</title>
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+
+<div class="world" aria-hidden="true">
+  <canvas class="land"></canvas>
+  <div class="fog"></div>
+  <canvas class="rain"></canvas>
+</div>
+
+<main class="app">
+  <section class="ch title" id="top" data-label="Status">
+    <p class="eyebrow" data-k="date"></p>
+    <h1 class="name" data-k="site"></h1>
+    <i class="rule"></i>
+    <p class="verdict" data-k="verdict" aria-live="polite"></p>
+    <p class="notice" data-k="notice" hidden></p>
+    <dl class="figs">
+      <div><dt>Nodes</dt><dd data-k="online">—</dd></div>
+      <div><dt>Upload</dt><dd data-k="up">—</dd></div>
+      <div><dt>Download</dt><dd data-k="down">—</dd></div>
+      <div><dt>This month</dt><dd data-k="month">—</dd></div>
+    </dl>
+    <button class="begin" type="button" data-go="next"><span>Begin</span><i></i></button>
+  </section>
+
+  <section class="ch" id="network" data-label="Network">
+    <header class="ch-h">
+      <span class="num"></span>
+      <div><h2>Network</h2><p data-k="net-line"></p></div>
+    </header>
+    <div class="map-scroll">
+      <div class="map">
+        <canvas></canvas>
+        <svg class="strands"></svg>
+        <div class="pins"></div>
+        <div class="pick" hidden></div>
+      </div>
+    </div>
+    <p class="nowhere" hidden></p>
+  </section>
+
+  <section class="ch" id="nodes" data-label="Manifest">
+    <header class="ch-h">
+      <span class="num"></span>
+      <div><h2>Manifest</h2><p data-k="man-line"></p></div>
+    </header>
+    <div class="toolbar">
+      <nav class="tabs" role="tablist" aria-label="Groups"></nav>
+      <div class="finds">
+        <div class="status"></div>
+        <input class="find" type="search" placeholder="Search" aria-label="Search nodes" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="cards"></div>
+    <p class="empty" hidden>No nodes match</p>
+  </section>
+
+  <section class="ch" id="record" data-label="Record">
+    <header class="ch-h">
+      <span class="num"></span>
+      <div><h2>Record</h2><p data-k="rec-line">Reading the record.</p></div>
+    </header>
+    <dl class="readouts" data-k="rec-figs"></dl>
+    <div class="log">
+      <div class="trail-wrap">
+        <h4 class="rec-h">Log</h4>
+        <ol class="trail"></ol>
+      </div>
+      <div class="rec-table">
+        <div class="rec-top"><h4 class="rec-h">Presence · Signal</h4><div class="rec-ranges"></div></div>
+        <div class="rec-head"></div>
+        <div class="rec-rows"><p class="rec-note">Reading the record</p></div>
+        <div class="rec-tip" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Monitor · Strand</span>
+    <span data-k="foot-sync"></span>
+  </footer>
+</main>
+
+<nav class="chap-nav" aria-label="Chapters"></nav>
+
+<div class="hud">
+  <div class="hud-l">
+    <i class="diamond"></i>
+    <span class="where" data-k="where"></span>
+    <span class="clock" data-k="clock"></span>
+  </div>
+  <div class="hud-r">
+    <span class="live" data-k="live"><i></i><span>Live</span></span>
+    <button type="button" class="word" data-k="weather" aria-label="Weather">Auto</button>
+    <a class="word" data-k="admin" href="/admin">Sign in</a>
+  </div>
+</div>
+
+<aside class="dossier" hidden aria-label="Node" tabindex="-1"></aside>
+
+</body>
+</html>
